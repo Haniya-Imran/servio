@@ -3,20 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Servio · AI concierge for home and health services</title>
+  <title>Servio · Home services and doctor visits in one chat</title>
   <meta name="description" content="Servio is a multi-agent AI concierge for Karachi households. Book home services and doctor visits in English or Roman Urdu." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
-<body data-theme="ocean">
-  <canvas id="bg3d" aria-hidden="true"></canvas>
-
-  <!-- SVG icon set (used with <svg><use href="#i-name"/></svg>) -->
+<body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <defs>
       <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
       <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></symbol>
+      <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
       <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></symbol>
       <symbol id="i-logout" viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/></symbol>
       <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/></symbol>
@@ -24,225 +22,268 @@
       <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
       <symbol id="i-gps" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></symbol>
       <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
-      <symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-4l-3 8L9 4l-3 8H2"/></symbol>
+      <symbol id="i-insight" viewBox="0 0 24 24"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V16h8v-1.3A7 7 0 0 0 12 2z"/></symbol>
       <symbol id="i-wallet" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="14" rx="3"/><path d="M2 10h20M16 15h2"/></symbol>
       <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m3 7 9 6 9-6"/></symbol>
       <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="3"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
       <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
       <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
       <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></symbol>
-      <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></symbol>
-      <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></symbol>
-      <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></symbol>
-      <symbol id="i-steth" viewBox="0 0 24 24"><path d="M6 3v6a5 5 0 0 0 10 0V3M11 14v2a5 5 0 0 0 10 0v-2"/><circle cx="21" cy="12" r="1.5"/></symbol>
-      <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19V5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2zM20 19v2H6"/></symbol>
       <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></symbol>
       <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
       <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
       <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></symbol>
+      <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19V5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2zM20 19v2H6"/></symbol>
+      <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></symbol>
+      <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></symbol>
     </defs>
   </svg>
 
-  <!-- ===================== SIGN IN / SIGN UP ===================== -->
+  <!-- ===================== PAGE 1 · SIGN IN ===================== -->
   <section id="authView" class="auth">
-    <div class="auth-left">
-      <div class="brand"><span class="logo3d"><span></span></span>Servio</div>
-      <div class="auth-copy">
-        <span class="eyebrow"><svg class="ic"><use href="#i-bolt"/></svg> Multi-agent AI concierge</span>
-        <h1>Home services and doctor visits, <span class="grad">handled in one chat.</span></h1>
-        <p>Tell Servio what you need in English or Roman Urdu. Five AI agents find verified providers, book your slot and answer policy questions, and nothing is charged until you confirm.</p>
-        <div class="feature-row">
-          <div class="feature"><svg class="ic"><use href="#i-shield"/></svg><div><b>Confirm before pay</b><span>Every booking needs your approval</span></div></div>
-          <div class="feature"><svg class="ic"><use href="#i-globe"/></svg><div><b>Two languages</b><span>English and Roman Urdu</span></div></div>
-          <div class="feature"><svg class="ic"><use href="#i-activity"/></svg><div><b>Transparent AI</b><span>See every agent step live</span></div></div>
-        </div>
+    <div class="auth-media">
+      <div id="authSlides" class="slides"></div>
+      <div class="media-shade"></div>
+      <div class="media-top"><div class="brand light"><span class="logo"><span></span></span>Servio</div></div>
+      <div class="media-copy">
+        <span class="tag"><svg class="ic"><use href="#i-sparkle"/></svg>Sahulat AI concierge · Karachi</span>
+        <h1>Home services and doctor visits, <em>sorted in one chat.</em></h1>
+        <p id="authCaption" class="caption">AC repair · tomorrow evening · verified technician</p>
+        <div id="authDots" class="dots"></div>
       </div>
-
-      <!-- floating 3D preview -->
-      <div class="preview-stage" aria-hidden="true">
-        <div class="float-card fc1">
-          <div class="fc-head"><span class="dot"></span>Home Services Agent</div>
-          <p>3 verified AC technicians in DHA tomorrow</p>
-          <div class="chips"><span>17:00</span><span>19:00</span></div>
-        </div>
-        <div class="float-card fc2">
-          <div class="fc-head"><svg class="ic"><use href="#i-check"/></svg>Booking confirmed</div>
-          <p>GP Consultation · 9 Dec, 1:00 PM</p>
-        </div>
-        <div class="float-card fc3">
-          <div class="fc-head"><svg class="ic"><use href="#i-shield"/></svg>Guardrail</div>
-          <p>Spending limit checked</p>
-        </div>
+      <div class="media-card" aria-hidden="true">
+        <div class="mc-row"><span class="logo sm"><span></span></span><b>Servio</b><span class="mc-live">Live</span></div>
+        <p class="mc-user">AC repair in DHA kal shaam?</p>
+        <p class="mc-bot">Kiran Zaidi, verified · rating 4.5 · free at 17:00 and 19:00. Shall I book 17:00?</p>
+        <div class="mc-btns"><span>Confirm &amp; pay</span><span class="ghost">Not now</span></div>
       </div>
     </div>
 
-    <div class="auth-right">
-      <div class="auth-card glass3d">
+    <div class="auth-panel">
+      <div class="auth-box">
+        <div class="brand mobile-brand"><span class="logo"><span></span></span>Servio</div>
         <h2 id="authTitle">Welcome back</h2>
-        <p id="authSubtitle" class="muted">Sign in to continue to Servio</p>
+        <p id="authSubtitle" class="muted">Sign in to book and manage your home services.</p>
         <form id="authForm" novalidate>
-          <label class="input-wrap signup-only hidden">
-            <svg class="ic"><use href="#i-user"/></svg>
-            <input id="authName" type="text" maxlength="60" placeholder="Full name" autocomplete="name" />
-          </label>
-          <label class="input-wrap">
-            <svg class="ic"><use href="#i-mail"/></svg>
-            <input id="authEmail" type="email" maxlength="120" placeholder="Email address" autocomplete="email" required />
-          </label>
-          <label class="input-wrap">
-            <svg class="ic"><use href="#i-lock"/></svg>
-            <input id="authPassword" type="password" maxlength="100" placeholder="Password (min. 6 characters)" autocomplete="current-password" required />
-            <button type="button" id="togglePw" class="icon-btn" aria-label="Show password"><svg class="ic"><use href="#i-eye"/></svg></button>
-          </label>
+          <div class="field signup-only hidden">
+            <label for="authName">Full name</label>
+            <div class="input"><svg class="ic"><use href="#i-user"/></svg><input id="authName" type="text" maxlength="60" placeholder="Haniya Imran" autocomplete="name" /></div>
+          </div>
+          <div class="field">
+            <label for="authEmail">Email</label>
+            <div class="input"><svg class="ic"><use href="#i-mail"/></svg><input id="authEmail" type="email" maxlength="120" placeholder="you@example.com" autocomplete="email" /></div>
+          </div>
+          <div class="field">
+            <label for="authPassword">Password</label>
+            <div class="input"><svg class="ic"><use href="#i-lock"/></svg><input id="authPassword" type="password" maxlength="100" placeholder="At least 6 characters" autocomplete="current-password" />
+              <button type="button" id="togglePw" class="icon-btn" aria-label="Show password"><svg class="ic"><use href="#i-eye"/></svg></button></div>
+          </div>
           <p id="authError" class="error" role="alert"></p>
-          <button id="authSubmit" class="btn-primary wide" type="submit">Sign in</button>
+          <button id="authSubmit" class="btn primary wide" type="submit"><span id="authSubmitText">Sign in</span><svg class="ic"><use href="#i-arrow"/></svg></button>
         </form>
-        <p class="switch-line"><span id="switchText">New to Servio?</span> <button type="button" id="switchMode" class="link-btn">Create an account</button></p>
-        <div class="demo-note"><svg class="ic"><use href="#i-wallet"/></svg>Every new account gets a demo wallet of PKR 20,000.</div>
+        <p class="switch"><span id="switchText">New to Servio?</span> <button type="button" id="switchMode" class="link">Create an account</button></p>
+        <div class="trust">
+          <span><svg class="ic"><use href="#i-shield"/></svg>Confirm before every payment</span>
+          <span><svg class="ic"><use href="#i-globe"/></svg>English &amp; Roman Urdu</span>
+        </div>
+        <p class="fine">Demo wallet: every new account gets PKR 20,000 (simulated).</p>
       </div>
-      <p class="built-by">Built by Haniya Imran · FemHack 2026</p>
+      <p class="credit">Built by Haniya Imran · FemHack 2026</p>
     </div>
   </section>
 
-  <!-- ===================== MAIN APP ===================== -->
-  <section id="appView" class="app hidden">
-    <!-- Sidebar -->
-    <aside id="sidebar" class="sidebar glass3d">
+  <!-- ===================== TOP BAR (Home + Bookings) ===================== -->
+  <header id="topbar" class="topbar hidden">
+    <div class="brand"><span class="logo"><span></span></span>Servio</div>
+    <nav class="top-nav">
+      <button class="tlink" data-go="home"><svg class="ic"><use href="#i-home"/></svg>Home</button>
+      <button class="tlink" data-go="assistant"><svg class="ic"><use href="#i-chat"/></svg>Assistant</button>
+      <button class="tlink" data-go="bookings"><svg class="ic"><use href="#i-calendar"/></svg>My bookings</button>
+    </nav>
+    <div class="top-right">
+      <button class="loc-pill js-loc"><svg class="ic"><use href="#i-pin"/></svg><span class="js-loc-label">Set location</span><svg class="ic sm"><use href="#i-chevron"/></svg></button>
+      <div class="user-wrap">
+        <button id="userBtn" class="user-btn"><span class="avatar js-avatar">H</span><span class="js-name un">Haniya</span><svg class="ic sm"><use href="#i-chevron"/></svg></button>
+        <div id="userMenu" class="menu hidden">
+          <div class="menu-head"><b class="js-name">Haniya</b><small class="js-wallet-amt">PKR -</small></div>
+          <button class="menu-item js-dev"><svg class="ic"><use href="#i-code"/></svg><span class="js-dev-label">Developer view</span></button>
+          <button class="menu-item danger js-logout"><svg class="ic"><use href="#i-logout"/></svg>Sign out</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================== PAGE 2 · HOME ===================== -->
+  <main id="homeView" class="home hidden">
+    <section class="hero">
+      <div id="heroSlides" class="slides"></div>
+      <div class="hero-shade"></div>
+      <div class="hero-inner">
+        <div class="hero-copy">
+          <span class="tag"><span class="pulse"></span>5 AI agents ready</span>
+          <h1><span id="greet">Good afternoon</span>, <span class="js-first">Haniya</span>.<br/><em>What can we take care of today?</em></h1>
+          <form id="askForm" class="ask">
+            <svg class="ic"><use href="#i-sparkle"/></svg>
+            <input id="askInput" type="text" maxlength="500" placeholder="Describe what you need, e.g. AC repair in DHA tomorrow evening" />
+            <button class="btn primary" type="submit">Ask Servio<svg class="ic"><use href="#i-arrow"/></svg></button>
+          </form>
+          <div class="chips">
+            <button class="chip" data-ask="Book a GP consultation in Clifton on 9 Dec at 1 PM">Doctor visit</button>
+            <button class="chip" data-ask="I need a plumber in Gulshan-e-Iqbal tomorrow morning">Plumber tomorrow</button>
+            <button class="chip" data-ask="Will I get a refund if the provider doesn't show up?">Refund policy</button>
+            <button class="chip" data-ask="Mujhe kal electrician chahiye">Try Roman Urdu</button>
+          </div>
+        </div>
+        <div class="deck" id="deck" aria-hidden="true">
+          <div class="dcard d3"><div class="d-img" data-photo="cleaning"></div><div class="d-txt"><b>Deep Cleaning</b><small>Verified · from PKR 3,000</small></div></div>
+          <div class="dcard d2"><div class="d-img" data-photo="doctor"></div><div class="d-txt"><b>GP Consultation</b><small>Clifton · 13:00 free</small></div></div>
+          <div class="dcard d1"><div class="d-img" data-photo="ac"></div><div class="d-txt"><b>AC Repair</b><small>DHA · 17:00 and 19:00 free</small></div><span class="d-badge"><svg class="ic"><use href="#i-check"/></svg>Verified</span></div>
+        </div>
+      </div>
+      <div id="heroDots" class="dots hero-dots"></div>
+    </section>
+
+    <section class="section">
+      <div class="sec-head"><div><span class="eyebrow">Services</span><h2>Book a trusted professional</h2></div><button class="link" data-go="assistant">Open assistant<svg class="ic"><use href="#i-arrow"/></svg></button></div>
+      <div id="serviceGrid" class="service-grid"></div>
+    </section>
+
+    <section class="section">
+      <div class="sec-head"><div><span class="eyebrow">How it works</span><h2>Three steps. Zero phone calls.</h2></div></div>
+      <div class="steps">
+        <div class="step"><span class="num">1</span><h3>Tell Servio</h3><p>Type what you need in English or Roman Urdu. Your area is remembered, so you never repeat it.</p></div>
+        <div class="step"><span class="num">2</span><h3>Agents do the work</h3><p>The right agent finds verified providers, real free slots and prices, or answers from Servio's official policy.</p></div>
+        <div class="step"><span class="num">3</span><h3>You confirm</h3><p>Nothing is booked or charged until you press confirm. Spending is capped at PKR 15,000 per chat.</p></div>
+      </div>
+    </section>
+
+    <section class="section two-col">
+      <div class="card-block">
+        <div class="sec-head"><div><span class="eyebrow">Your account</span><h2>At a glance</h2></div></div>
+        <div class="tiles">
+          <div class="tile"><svg class="ic"><use href="#i-wallet"/></svg><span>Wallet balance</span><b id="tWallet">-</b></div>
+          <div class="tile"><svg class="ic"><use href="#i-calendar"/></svg><span>Confirmed bookings</span><b id="tBookings">-</b></div>
+          <div class="tile"><svg class="ic"><use href="#i-shield"/></svg><span>Limit per chat</span><b>PKR 15,000</b></div>
+        </div>
+        <button class="btn ghost" data-go="bookings">View my bookings<svg class="ic"><use href="#i-arrow"/></svg></button>
+      </div>
+      <div class="card-block">
+        <div class="sec-head"><div><span class="eyebrow">Help centre</span><h2>Quick answers</h2></div></div>
+        <button class="qa" data-ask="Will I get a refund if the provider doesn't show up?"><span>Provider didn't arrive?</span><svg class="ic"><use href="#i-arrow"/></svg></button>
+        <button class="qa" data-ask="What is the cancellation fee?"><span>Cancellation and rescheduling</span><svg class="ic"><use href="#i-arrow"/></svg></button>
+        <button class="qa" data-ask="Money was deducted but my payment failed"><span>Payment deducted but failed</span><svg class="ic"><use href="#i-arrow"/></svg></button>
+        <button class="qa" data-ask="Can I request a female provider?"><span>Request a female provider</span><svg class="ic"><use href="#i-arrow"/></svg></button>
+      </div>
+    </section>
+    <footer class="foot">Servio · Sahulat AI concierge · Built by Haniya Imran · Photos: Unsplash</footer>
+  </main>
+
+  <!-- ===================== PAGE 3 · ASSISTANT ===================== -->
+  <section id="assistantView" class="assistant hidden">
+    <aside id="sidebar" class="sidebar">
       <div class="side-top">
-        <div class="brand small"><span class="logo3d"><span></span></span>Servio</div>
-        <button id="closeSidebar" class="icon-btn mobile-only" aria-label="Close menu"><svg class="ic"><use href="#i-x"/></svg></button>
+        <div class="brand light"><span class="logo"><span></span></span>Servio</div>
+        <button id="closeSide" class="icon-btn light mobile-only" aria-label="Close menu"><svg class="ic"><use href="#i-x"/></svg></button>
       </div>
       <button id="newChatBtn" class="new-chat"><svg class="ic"><use href="#i-plus"/></svg>New chat</button>
-
       <nav class="side-nav">
-        <button class="nav-item active" data-view="chat"><svg class="ic"><use href="#i-chat"/></svg>Assistant</button>
-        <button class="nav-item" data-view="bookings"><svg class="ic"><use href="#i-calendar"/></svg>My bookings</button>
+        <button class="snav" data-go="home"><svg class="ic"><use href="#i-home"/></svg>Home</button>
+        <button class="snav active" data-go="assistant"><svg class="ic"><use href="#i-chat"/></svg>Assistant</button>
+        <button class="snav" data-go="bookings"><svg class="ic"><use href="#i-calendar"/></svg>My bookings</button>
       </nav>
-
       <div class="side-label">Recent chats</div>
-      <ul id="sessionList" class="session-list"></ul>
-
-      <div class="wallet-card">
-        <div class="wc-row"><span><svg class="ic"><use href="#i-wallet"/></svg>Servio Wallet</span><b id="walletBalance">PKR -</b></div>
-        <div class="limit-bar"><span id="limitFill"></span></div>
-        <small id="limitText" class="muted">Session limit PKR 15,000</small>
+      <ul id="sessionList" class="sessions"></ul>
+      <div class="side-wallet">
+        <div class="sw-row"><span><svg class="ic"><use href="#i-wallet"/></svg>Servio Wallet</span><b class="js-wallet-amt">PKR -</b></div>
+        <div class="bar"><span id="limitFill"></span></div>
+        <small id="limitText">This chat: PKR 0 of PKR 15,000</small>
       </div>
-
-      <div class="user-card">
-        <div id="avatar" class="avatar">S</div>
-        <div class="user-meta"><b id="userName">-</b><small class="muted">Signed in</small></div>
-        <button id="devBtn" class="icon-btn" aria-label="Developer view" title="Developer view"><svg class="ic"><use href="#i-code"/></svg></button>
-        <button id="logoutBtn" class="icon-btn" aria-label="Sign out" title="Sign out"><svg class="ic"><use href="#i-logout"/></svg></button>
+      <div class="side-user">
+        <span class="avatar js-avatar">H</span>
+        <div class="su-meta"><b class="js-name">Haniya</b><small>Signed in</small></div>
+        <button class="icon-btn light js-dev" title="Developer view" aria-label="Developer view"><svg class="ic"><use href="#i-code"/></svg></button>
+        <button class="icon-btn light js-logout" title="Sign out" aria-label="Sign out"><svg class="ic"><use href="#i-logout"/></svg></button>
       </div>
     </aside>
 
-    <!-- Main -->
-    <main class="main">
-      <header class="main-head">
-        <button id="openSidebar" class="icon-btn mobile-only" aria-label="Open menu"><svg class="ic"><use href="#i-menu"/></svg></button>
-        <div class="head-title">
-          <h1 id="viewTitle">Assistant</h1>
-          <span id="viewSub" class="muted">Book services, ask about policies, manage payments</span>
-        </div>
-        <div class="head-actions">
-          <div class="loc-wrap">
-            <button id="locBtn" class="loc-pill"><svg class="ic"><use href="#i-pin"/></svg><span id="locLabel">Set your location</span><svg class="ic sm"><use href="#i-chevron"/></svg></button>
-            <div id="locPop" class="loc-pop glass3d hidden" role="dialog" aria-label="Choose location">
-              <button id="useGps" class="gps-btn"><svg class="ic"><use href="#i-gps"/></svg><div><b>Use my current location</b><small id="gpsHint">Detect your exact area automatically</small></div></button>
-              <label class="input-wrap search">
-                <svg class="ic"><use href="#i-search"/></svg>
-                <input id="locSearch" type="text" placeholder="Search area, block or road" autocomplete="off" />
-              </label>
-              <div id="locCount" class="loc-count"></div>
-              <ul id="locList" class="loc-list"></ul>
-            </div>
-          </div>
-          <button id="traceToggle" class="pill-btn hidden" title="Show agent activity"><svg class="ic"><use href="#i-activity"/></svg><span>Activity</span></button>
+    <div class="chat-area">
+      <header class="chat-head">
+        <button id="openSide" class="icon-btn mobile-only" aria-label="Open menu"><svg class="ic"><use href="#i-menu"/></svg></button>
+        <div class="ch-title"><h1 id="chatTitle">New conversation</h1><small class="muted">Home services · Doctor visits · Policies · Wallet</small></div>
+        <div class="head-right">
+          <button class="loc-pill js-loc"><svg class="ic"><use href="#i-pin"/></svg><span class="js-loc-label">Set location</span><svg class="ic sm"><use href="#i-chevron"/></svg></button>
+          <button id="insightBtn" class="pill hidden" title="Agent insights (developer view)"><svg class="ic"><use href="#i-insight"/></svg><span>Agent insights</span></button>
         </div>
       </header>
-
-      <!-- Chat view -->
-      <section id="chatView" class="chat-view no-trace">
+      <div class="chat-body">
         <div class="chat-col">
           <div id="messages" class="messages" aria-live="polite"></div>
           <div class="composer-wrap">
-            <form id="chatForm" class="composer glass3d">
-              <textarea id="chatInput" rows="1" maxlength="2000" placeholder="Tell Servio what you need, e.g. 'AC repair in DHA tomorrow evening'" autocomplete="off"></textarea>
-              <button id="sendBtn" class="send-btn" type="submit" aria-label="Send message"><svg class="ic"><use href="#i-send"/></svg></button>
+            <form id="chatForm" class="composer">
+              <textarea id="chatInput" rows="1" maxlength="2000" placeholder="Tell Servio what you need, e.g. 'AC repair in DHA tomorrow evening'"></textarea>
+              <button id="sendBtn" class="send" type="submit" aria-label="Send message"><svg class="ic"><use href="#i-send"/></svg></button>
             </form>
-            <p class="composer-hint">Servio replies in English or Roman Urdu · Bookings and payments always need your confirmation</p>
+            <p class="hint">Replies in English or Roman Urdu · Nothing is booked or charged without your confirmation</p>
           </div>
         </div>
-
-        <aside id="tracePanel" class="trace glass3d">
-          <div class="trace-head">
-            <div><h3>Agent activity</h3><small id="traceMeta" class="muted">Every agent step and tool call · personal data masked</small></div>
-            <button id="traceClose" class="icon-btn" aria-label="Hide activity"><svg class="ic"><use href="#i-x"/></svg></button>
-          </div>
-          <ol id="traceList" class="timeline"></ol>
+        <aside id="insights" class="insights hidden">
+          <div class="ins-head"><div><h3>Agent insights</h3><small id="insMeta" class="muted">How Servio handled your last message</small></div>
+            <button id="insClose" class="icon-btn" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+          <ol id="insList" class="timeline"></ol>
         </aside>
-      </section>
-
-      <!-- Bookings view -->
-      <section id="bookingsView" class="bookings-view hidden">
-        <div class="stat-grid">
-          <div class="stat glass3d"><span>Wallet balance</span><b id="statWallet">-</b></div>
-          <div class="stat glass3d"><span>Confirmed bookings</span><b id="statBookings">-</b></div>
-          <div class="stat glass3d"><span>Spending limit / chat</span><b id="statLimit">-</b></div>
-          <div class="stat glass3d"><span>Support tickets</span><b id="statTickets">-</b></div>
-        </div>
-        <div class="panel glass3d">
-          <h3>Booking history</h3>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Booking ID</th><th>Service</th><th>Provider</th><th>Area</th><th>Date</th><th>Time</th><th>Amount</th><th>Status</th></tr></thead>
-              <tbody id="bookingRows"></tbody>
-            </table>
-          </div>
-          <div id="noBookings" class="empty-small hidden">No bookings yet. Ask the assistant to book a service.</div>
-        </div>
-        <div class="panel glass3d">
-          <h3>Support tickets</h3>
-          <ul id="ticketList" class="plain-list"></ul>
-        </div>
-      </section>
-    </main>
+      </div>
+    </div>
   </section>
 
-  <!-- Sign-out confirmation -->
-  <div id="logoutModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="logoutTitle">
-    <div class="modal-card glass3d">
-      <div class="modal-icon"><svg class="ic"><use href="#i-logout"/></svg></div>
-      <h3 id="logoutTitle">Sign out of Servio?</h3>
-      <p class="muted">Your chats and bookings are saved. You can sign in again anytime.</p>
-      <div class="modal-actions">
-        <button id="logoutCancel" class="btn-ghost">Cancel</button>
-        <button id="logoutConfirm" class="btn-primary">Sign out</button>
-      </div>
+  <!-- ===================== MY BOOKINGS ===================== -->
+  <main id="bookingsView" class="bookings hidden">
+    <div class="sec-head page-head"><div><span class="eyebrow">My bookings</span><h2>Bookings, wallet and support</h2></div><button class="btn primary" data-go="assistant"><svg class="ic"><use href="#i-plus"/></svg>Book a service</button></div>
+    <div class="tiles four">
+      <div class="tile"><svg class="ic"><use href="#i-wallet"/></svg><span>Wallet balance</span><b id="bWallet">-</b></div>
+      <div class="tile"><svg class="ic"><use href="#i-calendar"/></svg><span>Confirmed</span><b id="bConfirmed">-</b></div>
+      <div class="tile"><svg class="ic"><use href="#i-x"/></svg><span>Cancelled</span><b id="bCancelled">-</b></div>
+      <div class="tile"><svg class="ic"><use href="#i-book"/></svg><span>Support tickets</span><b id="bTickets">-</b></div>
     </div>
+    <div class="panel">
+      <h3>Booking history</h3>
+      <div id="bookingCards" class="booking-cards"></div>
+      <div id="noBookings" class="empty hidden"><svg class="ic"><use href="#i-calendar"/></svg><p>No bookings yet.</p><button class="btn primary" data-go="assistant">Book your first service</button></div>
+    </div>
+    <div class="panel"><h3>Support tickets</h3><ul id="ticketList" class="plain"></ul></div>
+    <footer class="foot">Servio · Built by Haniya Imran</footer>
+  </main>
+
+  <!-- Location picker (shared) -->
+  <div id="locPop" class="loc-pop hidden" role="dialog" aria-label="Choose your location">
+    <div class="lp-head"><b>Choose your location</b><button id="locClose" class="icon-btn" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <button id="useGps" class="gps"><svg class="ic"><use href="#i-gps"/></svg><div><b>Use my current location</b><small id="gpsHint">Detect your exact area automatically</small></div></button>
+    <div class="input search"><svg class="ic"><use href="#i-search"/></svg><input id="locSearch" type="text" placeholder="Search area, block or road" autocomplete="off" /></div>
+    <div id="locCount" class="lp-count"></div>
+    <ul id="locList" class="loc-list"></ul>
   </div>
 
-  <!-- Developer view (sirf access code wale users) -->
-  <div id="devModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="devTitle">
-    <div class="modal-card glass3d">
-      <div class="modal-icon"><svg class="ic"><use href="#i-code"/></svg></div>
+  <!-- Modals -->
+  <div id="logoutModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="m-icon"><svg class="ic"><use href="#i-logout"/></svg></div>
+      <h3>Sign out of Servio?</h3>
+      <p class="muted">Your chats and bookings stay saved. You can sign in again anytime.</p>
+      <div class="m-actions"><button id="logoutCancel" class="btn ghost">Cancel</button><button id="logoutConfirm" class="btn primary">Sign out</button></div>
+    </div>
+  </div>
+  <div id="devModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="m-icon"><svg class="ic"><use href="#i-code"/></svg></div>
       <h3 id="devTitle">Developer view</h3>
-      <p id="devText" class="muted">For developers and judges. Shows live agent activity: handoffs, tool calls, timings and tokens. Enter your access code.</p>
-      <label id="devCodeWrap" class="input-wrap">
-        <svg class="ic"><use href="#i-lock"/></svg>
-        <input id="devCode" type="password" maxlength="100" placeholder="Access code" autocomplete="off" />
-      </label>
+      <p id="devText" class="muted">For developers and judges. Shows agent insights: handoffs, tool calls, timings and tokens.</p>
+      <div id="devCodeWrap" class="input"><svg class="ic"><use href="#i-lock"/></svg><input id="devCode" type="password" maxlength="100" placeholder="Access code" autocomplete="off" /></div>
       <p id="devError" class="error"></p>
-      <div class="modal-actions">
-        <button id="devCancel" class="btn-ghost">Cancel</button>
-        <button id="devConfirm" class="btn-primary">Turn on</button>
-      </div>
+      <div class="m-actions"><button id="devCancel" class="btn ghost">Cancel</button><button id="devConfirm" class="btn primary">Turn on</button></div>
     </div>
   </div>
-
   <div id="toast" class="toast hidden" role="status"></div>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

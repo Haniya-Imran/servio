@@ -49,6 +49,7 @@ class Tracer:
         self.steps: list[dict] = []
         self.total_tokens = 0
         self.started = time.perf_counter()
+        self.listener = None   # streaming ke liye: har naya step foran UI ko bhejo
 
     def add(self, agent: str, kind: str, name: str, detail="", ms: int = 0,
             tokens: int = 0, model: str = ""):
@@ -68,6 +69,11 @@ class Tracer:
         level = logging.WARNING if kind == "error" or name.startswith(("refused", "spend limit", "confirmation rejected")) else logging.INFO
         logger.log(level, "req=%s session=%s | %s | %s | %s | %sms | %s",
                    self.request_id, self.session_id, agent, kind, name, int(ms), step["detail"])
+        if self.listener:
+            try:
+                self.listener(step)
+            except Exception:
+                pass
         return step
 
     def tool(self, agent: str, func, **kwargs):

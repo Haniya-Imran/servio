@@ -13,14 +13,19 @@ Endpoints:
   GET  /api/areas, /api/health
 Har endpoint (auth ke ilawa) ko login token chahiye.
 """
+import json
+import queue
+import re
 import sys
+import threading
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # taake "backend" package mil jaye
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from backend import config
@@ -142,6 +147,82 @@ def developer_view(body: DevIn, user=Depends(current_user)):
 @app.post("/api/chat")
 def chat(body: ChatIn, user=Depends(current_user)):
     return hide_trace(service.handle_message(user, body.session_id, body.message, body.area), user)
+
+
+FRIENDLY = {
+    "search_providers": "Finding verified providers near you...",
+    "check_availability": "Checking free time slots...",
+    "propose_booking": "Preparing your booking for confirmation...",
+    "retrieve_policy": "Reading Servio's policy...",
+    "lookup_booking": "Looking up your booking...",
+    "propose_cancel": "Preparing your cancellation...",
+    "create_ticket": "Creating a support ticket...",
+    "get_wallet_info": "Checking your wallet...",
+    "list_my_bookings": "Getting your bookings...",
+}
+
+
+def friendly_status(step: dict) -> str | None:
+    """Aam user ke liye seedha sa status (technical trace nahi)."""
+    if step["kind"] == "tool":
+        return FRIENDLY.get(step["name"], "Working on it...")
+    if step["kind"] == "handoff" and "->" in step["name"]:
+        target = step["name"].split("->")[-1].strip()
+        return None if target == "Orchestrator" else f"Connecting you to the {target}..."
+    if step["kind"] == "llm":
+        return "Thinking..."
+    if step["kind"] == "guardrail" and step["name"].startswith("refused"):
+        return "Checking safety rules..."
+    return None
+
+
+def sse(event: str, data) -> str:
+    return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False, default=str)}\n\n"
+
+
+@app.post("/api/chat/stream")
+def chat_stream(body: ChatIn, user=Depends(current_user)):
+    """Streaming jawab: pehle live status (agents kya kar rahe hain), phir jawab lafz ba lafz."""
+    events: queue.Queue = queue.Queue()
+    result: dict = {}
+    dev = is_dev(user)
+
+    def work():
+        try:
+            result["out"] = service.handle_message(user, body.session_id, body.message, body.area,
+                                                   listener=lambda step: events.put(("step", step)))
+        except Exception as e:   # aakhri hifazat
+            logger.exception("stream failed")
+            result["error"] = str(e)
+        events.put(("end", None))
+
+    threading.Thread(target=work, daemon=True).start()
+
+    def generate():
+        last = None
+        while True:
+            kind, step = events.get()
+            if kind == "end":
+                break
+            text = friendly_status(step)
+            if text and text != last:
+                last = text
+                yield sse("status", {"text": text})
+            if dev:
+                yield sse("trace", step)
+        out = result.get("out")
+        if not out:
+            yield sse("error", {"message": "Something went wrong. Please try again."})
+            return
+        yield sse("start", {"session_id": out["session_id"]})
+        for piece in re.findall(r"\S+\s*", out["reply"]):   # lafz ba lafz
+            yield sse("token", {"t": piece})
+            time.sleep(0.018)
+        meta = {k: v for k, v in out.items() if k not in ("reply", "trace")}
+        yield sse("done", meta)
+
+    return StreamingResponse(generate(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 @app.post("/api/confirm")

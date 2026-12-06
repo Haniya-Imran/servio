@@ -1,28 +1,34 @@
 /* =====================================================================
-   Servio frontend (plain JavaScript)
-   Misaal: dukaan ka counter. User yahan likhta hai, yeh /api ko bhejta hai,
-   aur jawab, confirmation card aur agent activity screen par dikhata hai.
+   Servio frontend (plain JavaScript) · 3 pages:
+     1) Sign in / Sign up   2) Home (Servio ke baare mein + services)   3) Assistant (chat)
+   + My bookings. Jawab streaming mein aata hai (lafz ba lafz).
    Security: user/AI ka text hamesha textContent se lagta hai (innerHTML nahi).
    ===================================================================== */
 const $ = (id) => document.getElementById(id);
+const $$ = (sel) => [...document.querySelectorAll(sel)];
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
   del(k) { try { localStorage.removeItem(k); } catch {} },
 };
 
+// Token sirf memory mein: page refresh par dobara Sign in zaroori (khud login nahi hota)
 const state = {
-  token: null, name: null, role: "user",   // token sirf memory mein: refresh par dobara Sign in zaroori
-  sessionId: null, mode: "signin", busy: false, sessions: [], localities: [],
-  location: JSON.parse(store.get("servio_location") || "null"),   // {label, area}
+  token: null, name: "", role: "user", page: "auth", sessionId: null, busy: false,
+  localities: [], dashboard: null,
+  location: (() => { try { return JSON.parse(store.get("servio_location") || "null"); } catch { return null; } })(),
 };
+store.del("servio_token"); store.del("servio_name");
 
-// ---------------- Theme ----------------
-const urlTheme = new URLSearchParams(location.search).get("theme");
-const THEMES = ["ocean", "plum", "sky"];
-const theme = THEMES.includes(urlTheme) ? urlTheme : (store.get("servio_theme") || "ocean");
-document.body.dataset.theme = theme;
-if (urlTheme) store.set("servio_theme", theme);
+// Free photos (Unsplash)
+const PHOTO_IDS = {
+  ac: "1761330440311-16e160cad236", doctor: "1631217868264-e5b90bb7e133", plumber: "1749532125405-70950966b0e5",
+  cleaning: "1758273238415-01ec03d9ef27", electrician: "1621905251189-08b45d6a269e", lab: "1576091160550-2173dba999ef",
+  home: "1583847268964-b28dc8f51f92", dental: "1666214277730-e9c7e755e5a3",
+};
+const photo = (key, w = 1400) => `url("https://images.unsplash.com/photo-${PHOTO_IDS[key] || PHOTO_IDS.home}?auto=format&fit=crop&w=${w}&q=72")`;
+const SERVICE_PHOTO = { "AC Repair": "ac", "Plumber": "plumber", "Electrician": "electrician", "Deep Cleaning": "cleaning",
+  "GP Consultation": "doctor", "Lab Test at Home": "lab", "Dental Check-up": "dental", "Physiotherapy Session": "doctor" };
 
 // ---------------- Helpers ----------------
 function el(tag, cls, text) {
@@ -31,31 +37,26 @@ function el(tag, cls, text) {
   if (text !== undefined && text !== null) e.textContent = text;
   return e;
 }
-function icon(name, cls = "ic") {
+function icon(name) {
   const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("class", cls);
-  const use = document.createElementNS(ns, "use");
-  use.setAttribute("href", "#i-" + name);
-  svg.appendChild(use);
-  return svg;
+  const s = document.createElementNS(ns, "svg"); s.setAttribute("class", "ic");
+  const u = document.createElementNS(ns, "use"); u.setAttribute("href", "#i-" + name); s.appendChild(u);
+  return s;
 }
-function logo() { const l = el("span", "logo3d"); l.appendChild(el("span")); return l; }
+function logo(cls = "logo") { const l = el("span", cls); l.appendChild(el("span")); return l; }
+const pkr = (n) => "PKR " + Number(n || 0).toLocaleString("en-US");
 function toast(msg) {
   const t = $("toast"); t.textContent = msg; t.classList.remove("hidden");
-  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.add("hidden"), 3200);
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add("hidden"), 3000);
 }
 function timeAgo(ts) {
   if (!ts) return "";
-  const d = new Date(ts.replace(" ", "T") + "+05:00");
-  const s = (Date.now() - d.getTime()) / 1000;
+  const d = new Date(ts.replace(" ", "T") + "+05:00"), s = (Date.now() - d) / 1000;
   if (s < 60) return "Just now";
   if (s < 3600) return Math.floor(s / 60) + " min ago";
   if (s < 86400) return Math.floor(s / 3600) + " h ago";
   return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
-const pkr = (n) => "PKR " + Number(n || 0).toLocaleString("en-US");
-
 async function api(path, options = {}) {
   const headers = { "Content-Type": "application/json" };
   if (state.token) headers.Authorization = "Bearer " + state.token;
@@ -69,148 +70,383 @@ async function api(path, options = {}) {
   return data;
 }
 
-// ---------------- Auth ----------------
-function setMode(mode) {
-  state.mode = mode;
-  const up = mode === "signup";
+// ---------------- Photo slider ----------------
+function slider(boxId, dotsId, keys, onChange, every = 5500) {
+  const box = $(boxId), dots = $(dotsId);
+  const slides = keys.map((k) => { const s = el("div", "slide"); s.style.backgroundImage = photo(k, 1800); box.appendChild(s); return s; });
+  const btns = keys.map((_, i) => { const b = el("button"); b.setAttribute("aria-label", "Slide " + (i + 1)); b.onclick = () => show(i, true); dots.appendChild(b); return b; });
+  let i = 0, timer;
+  function show(n, manual) {
+    slides[i].classList.remove("on"); btns[i].classList.remove("on");
+    i = (n + keys.length) % keys.length;
+    slides[i].classList.add("on"); btns[i].classList.add("on");
+    if (onChange) onChange(i);
+    if (manual) { clearInterval(timer); timer = setInterval(() => show(i + 1), every); }
+  }
+  show(0); timer = setInterval(() => show(i + 1), every);
+}
+const AUTH_SLIDES = [
+  ["ac", "AC repair · tomorrow evening · verified technician"],
+  ["doctor", "GP consultation · Clifton · confirmed in seconds"],
+  ["plumber", "Plumber · Gulshan-e-Iqbal · no-show means full refund"],
+  ["cleaning", "Deep cleaning · this weekend · price shown upfront"],
+  ["electrician", "Electrician · DHA · booked in Roman Urdu"],
+];
+slider("authSlides", "authDots", AUTH_SLIDES.map((s) => s[0]), (i) => { $("authCaption").textContent = AUTH_SLIDES[i][1]; });
+
+// ---------------- Pages ----------------
+function go(page) {
+  if (!state.token && page !== "auth") page = "auth";
+  state.page = page;
+  $("authView").classList.toggle("hidden", page !== "auth");
+  $("topbar").classList.toggle("hidden", !(page === "home" || page === "bookings"));
+  $("homeView").classList.toggle("hidden", page !== "home");
+  $("assistantView").classList.toggle("hidden", page !== "assistant");
+  $("bookingsView").classList.toggle("hidden", page !== "bookings");
+  $$(".tlink").forEach((b) => b.classList.toggle("active", b.dataset.go === page));
+  $$(".snav").forEach((b) => b.classList.toggle("active", b.dataset.go === page));
+  $("userMenu").classList.add("hidden"); $("locPop").classList.add("hidden"); $("sidebar").classList.remove("open");
+  window.scrollTo(0, 0);
+  if (page === "home") renderHome();
+  if (page === "bookings") refreshDashboard().then(renderBookings);
+  if (page === "assistant") { refreshSessions(); refreshDashboard(); if (!state.sessionId && !$("messages").children.length) renderWelcome(); }
+}
+document.addEventListener("click", (e) => {
+  const g = e.target.closest("[data-go]");
+  if (g) { go(g.dataset.go); return; }
+  const a = e.target.closest("[data-ask]");
+  if (a) { startChat(a.dataset.ask); }
+});
+
+// ---------------- Page 1: Auth ----------------
+let mode = "signin";
+function setMode(m) {
+  mode = m; const up = m === "signup";
   $("authTitle").textContent = up ? "Create your account" : "Welcome back";
-  $("authSubtitle").textContent = up ? "Start booking services in under a minute" : "Sign in to continue to Servio";
-  $("authSubmit").textContent = up ? "Create account" : "Sign in";
+  $("authSubtitle").textContent = up ? "Join Servio and book your first service in a minute." : "Sign in to book and manage your home services.";
+  $("authSubmitText").textContent = up ? "Create account" : "Sign in";
   $("switchText").textContent = up ? "Already have an account?" : "New to Servio?";
   $("switchMode").textContent = up ? "Sign in" : "Create an account";
   $("authPassword").autocomplete = up ? "new-password" : "current-password";
-  document.querySelectorAll(".signup-only").forEach((x) => x.classList.toggle("hidden", !up));
+  $$(".signup-only").forEach((x) => x.classList.toggle("hidden", !up));
   $("authError").textContent = "";
 }
-$("switchMode").addEventListener("click", () => setMode(state.mode === "signup" ? "signin" : "signup"));
-$("togglePw").addEventListener("click", () => {
-  const p = $("authPassword"); p.type = p.type === "password" ? "text" : "password";
-});
-
+$("switchMode").onclick = () => setMode(mode === "signup" ? "signin" : "signup");
+$("togglePw").onclick = () => { const p = $("authPassword"); p.type = p.type === "password" ? "text" : "password"; };
 $("authForm").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const name = $("authName").value.trim(), email = $("authEmail").value.trim(), password = $("authPassword").value;
-  const up = state.mode === "signup";
+  const up = mode === "signup", name = $("authName").value.trim(), email = $("authEmail").value.trim(), password = $("authPassword").value;
   if (up && name.length < 2) return ($("authError").textContent = "Please enter your full name.");
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return ($("authError").textContent = "Please enter a valid email address.");
   if (password.length < 6) return ($("authError").textContent = "Password must be at least 6 characters.");
   $("authSubmit").disabled = true; $("authError").textContent = "";
   try {
-    const data = await api("/api/auth/" + (up ? "signup" : "login"), {
-      method: "POST", body: JSON.stringify(up ? { name, email, password } : { email, password }),
-    });
-    state.token = data.token; state.name = data.name; state.role = data.role || "user";
+    const d = await api("/api/auth/" + (up ? "signup" : "login"), { method: "POST", body: JSON.stringify(up ? { name, email, password } : { email, password }) });
+    state.token = d.token; state.name = d.name; state.role = d.role || "user";
     $("authPassword").value = "";
-    showApp();
+    onSignedIn();
   } catch (err) { $("authError").textContent = err.message; }
   finally { $("authSubmit").disabled = false; }
 });
-
+function onSignedIn() {
+  const initials = state.name.trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+  $$(".js-name").forEach((x) => (x.textContent = state.name));
+  $$(".js-first").forEach((x) => (x.textContent = state.name.split(" ")[0]));
+  $$(".js-avatar").forEach((x) => (x.textContent = initials));
+  applyRole(); renderLocation(); loadLocalities();
+  state.sessionId = null; $("messages").replaceChildren();
+  go("home");
+}
 function signOut() {
-  state.token = null; state.sessionId = null; state.role = "user";
-  $("logoutModal").classList.add("hidden");
-  $("appView").classList.add("hidden");
-  $("authView").classList.remove("hidden");
-  setMode("signin");
+  state.token = null; state.role = "user"; state.sessionId = null; state.dashboard = null;
+  $("logoutModal").classList.add("hidden"); setMode("signin"); go("auth");
 }
-// Sign out sirf confirmation ke baad
-$("logoutBtn").addEventListener("click", () => $("logoutModal").classList.remove("hidden"));
-$("logoutCancel").addEventListener("click", () => $("logoutModal").classList.add("hidden"));
-$("logoutModal").addEventListener("click", (e) => { if (e.target.id === "logoutModal") $("logoutModal").classList.add("hidden"); });
-$("logoutConfirm").addEventListener("click", () => { signOut(); toast("You've been signed out."); });
+$$(".js-logout").forEach((b) => (b.onclick = () => { $("userMenu").classList.add("hidden"); $("logoutModal").classList.remove("hidden"); }));
+$("logoutCancel").onclick = () => $("logoutModal").classList.add("hidden");
+$("logoutConfirm").onclick = () => { signOut(); toast("You've been signed out."); };
+$("userBtn").onclick = (e) => { e.stopPropagation(); $("userMenu").classList.toggle("hidden"); };
+document.addEventListener("click", (e) => { if (!e.target.closest(".user-wrap")) $("userMenu").classList.add("hidden"); });
+$$(".modal").forEach((m) => m.addEventListener("click", (e) => { if (e.target === m) m.classList.add("hidden"); }));
 
-async function showApp() {
-  $("authView").classList.add("hidden");
-  $("appView").classList.remove("hidden");
-  const name = state.name || "User";
-  $("userName").textContent = name;
-  $("avatar").textContent = name.trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
-  applyRole();
-  renderLocation();
-  loadLocalities();
-  await refreshSessions();
-  await refreshWallet();
-  if (!state.sessionId) renderWelcome();
+// ---------------- Page 2: Home ----------------
+let homeReady = false;
+const SERVICES = [
+  ["ac", "Home services", "AC Repair", 2500, "I need AC repair tomorrow evening"],
+  ["plumber", "Home services", "Plumber", 700, "I need a plumber tomorrow morning"],
+  ["electrician", "Home services", "Electrician", 800, "I need an electrician tomorrow"],
+  ["cleaning", "Home services", "Deep Cleaning", 3000, "Book deep cleaning for my home this weekend"],
+  ["doctor", "Health", "GP Consultation", 1000, "Book a GP consultation tomorrow"],
+  ["lab", "Health", "Lab Test at Home", 1500, "I need a lab test at home tomorrow"],
+];
+function renderHome() {
+  const h = new Date().getHours();
+  $("greet").textContent = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+  refreshDashboard().then((d) => {
+    if (!d) return;
+    $("tWallet").textContent = pkr(d.wallet.balance_pkr);
+    $("tBookings").textContent = d.bookings.filter((b) => b.status === "Confirmed").length;
+  });
+  if (homeReady) return;
+  homeReady = true;
+  slider("heroSlides", "heroDots", ["home", "ac", "doctor", "cleaning", "plumber"], null, 6000);
+  $$(".d-img").forEach((d) => (d.style.backgroundImage = photo(d.dataset.photo, 600)));
+  const grid = $("serviceGrid");
+  SERVICES.forEach(([key, cat, name, from, prompt]) => {
+    const c = el("button", "svc");
+    const img = el("div", "s-img"); img.style.backgroundImage = photo(key, 900);
+    const t = el("div", "s-txt"); t.append(el("span", "s-cat", cat), el("b", "", name), el("small", "", "From " + pkr(from) + " · verified pros"));
+    const goBtn = el("span", "s-go"); goBtn.appendChild(icon("arrow"));
+    c.append(img, t, goBtn);
+    c.onclick = () => startChat(state.location ? prompt.replace(/ (tomorrow|this weekend)/, ` in ${state.location.area} $1`) : prompt);
+    tilt(c, 8); grid.appendChild(c);
+  });
+  // 3D deck: har 3.5 second baad cards ki jagah badlo
+  const order = ["d1", "d2", "d3"];
+  setInterval(() => {
+    const cards = $$("#deck .dcard");
+    order.unshift(order.pop());
+    cards.forEach((c, i) => { c.classList.remove("d1", "d2", "d3"); c.classList.add(order[i]); });
+  }, 3500);
 }
+function tilt(node, max) {
+  node.addEventListener("pointermove", (e) => {
+    const r = node.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+    node.style.transform = `perspective(900px) rotateY(${x * max}deg) rotateX(${-y * max}deg) translateY(-4px)`;
+  });
+  node.addEventListener("pointerleave", () => (node.style.transform = ""));
+}
+$("askForm").addEventListener("submit", (e) => { e.preventDefault(); const v = $("askInput").value.trim(); if (v) { $("askInput").value = ""; startChat(v); } });
 
-// ---------------- Sidebar / views ----------------
-document.querySelectorAll(".nav-item").forEach((b) => b.addEventListener("click", () => showView(b.dataset.view)));
-function showView(view) {
-  document.querySelectorAll(".nav-item").forEach((x) => x.classList.toggle("active", x.dataset.view === view));
-  const bookings = view === "bookings";
-  $("chatView").classList.toggle("hidden", bookings);
-  $("bookingsView").classList.toggle("hidden", !bookings);
-  $("traceToggle").classList.toggle("hidden", bookings);
-  $("viewTitle").textContent = bookings ? "My bookings" : "Assistant";
-  $("viewSub").textContent = bookings ? "Your bookings, wallet and support tickets" : "Book services, ask about policies, manage payments";
-  if (bookings) refreshWallet().then(renderBookings);
-  $("sidebar").classList.remove("open");
+// ---------------- Page 3: Assistant ----------------
+function startChat(text) {
+  state.sessionId = null; $("messages").replaceChildren(); go("assistant"); renderInsights([]);
+  $("chatTitle").textContent = "New conversation";
+  sendMessage(text);
 }
-$("openSidebar").addEventListener("click", () => $("sidebar").classList.add("open"));
-$("closeSidebar").addEventListener("click", () => $("sidebar").classList.remove("open"));
+$("newChatBtn").onclick = () => { state.sessionId = null; $("chatTitle").textContent = "New conversation"; renderWelcome(); renderInsights([]); refreshSessions(); refreshDashboard(); $("sidebar").classList.remove("open"); $("chatInput").focus(); };
+$("openSide").onclick = () => $("sidebar").classList.add("open");
+$("closeSide").onclick = () => $("sidebar").classList.remove("open");
 
 async function refreshSessions() {
+  if (!state.token) return;
   const { sessions } = await api("/api/sessions");
-  state.sessions = sessions;
-  const list = $("sessionList");
-  list.replaceChildren();
-  if (!sessions.length) { list.appendChild(el("li", "empty", "Your chats will appear here")); return; }
+  const list = $("sessionList"); list.replaceChildren();
+  if (!sessions.length) { list.appendChild(el("li", "empty", "Your conversations will appear here")); return; }
   sessions.forEach((s) => {
     const li = el("li", s.id === state.sessionId ? "active" : "");
-    li.appendChild(icon("chat"));
-    const t = el("div", "s-text");
-    t.append(el("span", "s-title", s.title || "New chat"), el("span", "s-time", timeAgo(s.updated_at)));
-    li.appendChild(t);
-    li.title = s.title || "";
-    li.addEventListener("click", () => { showView("chat"); openSession(s.id); });
+    const t = el("div", "st"); t.append(el("b", "", s.title || "New conversation"), el("small", "", timeAgo(s.updated_at)));
+    li.append(icon("chat"), t);
+    li.onclick = () => openSession(s.id, s.title);
     list.appendChild(li);
   });
 }
-
-async function openSession(id) {
-  state.sessionId = id;
-  const data = await api("/api/sessions/" + id);
+async function openSession(id, title) {
+  state.sessionId = id; $("sidebar").classList.remove("open");
+  $("chatTitle").textContent = title || "Conversation";
+  const d = await api("/api/sessions/" + id);
   $("messages").replaceChildren();
-  data.messages.forEach((m) => addMessage(m.role, m.content));
-  if (data.pending) addConfirmCard(data.pending);
-  const last = data.traces.length ? data.traces[0].request_id : null;
-  renderTrace(data.traces.filter((t) => t.request_id === last).sort((a, b) => a.step - b.step));
-  if (!data.messages.length) renderWelcome();
-  refreshSessions(); refreshWallet();
+  d.messages.forEach((m) => addMessage(m.role, m.content));
+  if (d.pending) addConfirm(d.pending);
+  const last = d.traces.length ? d.traces[0].request_id : null;
+  renderInsights(d.traces.filter((t) => t.request_id === last).sort((a, b) => a.step - b.step));
+  if (!d.messages.length) renderWelcome();
+  refreshSessions(); refreshDashboard();
+}
+function renderWelcome() {
+  const box = $("messages"); box.replaceChildren();
+  const w = el("div", "welcome");
+  const l = el("span", "w-logo"); l.appendChild(logo());
+  w.append(l, el("h2", "", `How can I help, ${state.name.split(" ")[0]}?`),
+           el("p", "", "Ask for a home service or doctor visit, a policy answer, or your wallet. English or Roman Urdu both work."));
+  const grid = el("div", "w-grid");
+  [["ac", "Book AC repair", "Tomorrow evening, verified technician", "I need AC repair in DHA tomorrow evening"],
+   ["doctor", "See a doctor", "GP consultation, Clifton, 9 Dec at 1 PM", "Book a GP consultation in Clifton on 9 Dec at 1 PM"],
+   ["plumber", "Refund policy", "What if the provider doesn't show up?", "Will I get a refund if the plumber doesn't show up?"],
+   ["home", "My wallet", "Balance and this chat's spending", "What's my wallet balance?"]].forEach(([k, t, s, p]) => {
+    const c = el("button", "w-card"); const im = el("span", "wc-img"); im.style.backgroundImage = photo(k, 300);
+    const tx = el("span"); tx.append(el("b", "", t), el("small", "", s)); c.append(im, tx);
+    c.onclick = () => sendMessage(p); grid.appendChild(c);
+  });
+  w.appendChild(grid); box.appendChild(w);
+}
+function addMessage(role, text, extra = {}) {
+  const box = $("messages"); box.querySelector(".welcome")?.remove();
+  const user = role === "user";
+  const row = el("div", "row " + (user ? "user" : "bot"));
+  if (!user) row.appendChild(logo("logo sm"));
+  const b = el("div", "bubble", text);
+  row.appendChild(b); box.appendChild(row); box.scrollTop = box.scrollHeight;
+  if (extra.sources) addSources(b, extra.sources);
+  return b;
+}
+function addSources(bubble, sources) {
+  if (sources && sources.length) bubble.appendChild(el("div", "sources", "Source · Servio policy FAQ: " + sources.join("  |  ")));
+}
+function addConfirm(p) {
+  const cancel = p.type === "cancel";
+  const card = el("div", "confirm");
+  const top = el("div", "cf-top"); top.append(icon("shield"), el("span", "", cancel ? "Confirm cancellation" : "Confirm your booking")); card.appendChild(top);
+  const body = el("div", "cf-body"); const dl = el("dl", "cf-grid");
+  (cancel
+    ? [["Booking", p.booking_id], ["Service", p.service_name], ["Provider", p.provider_name], ["When", `${p.date} · ${p.slot}`], ["Late fee", pkr(p.fee)], ["Refund", pkr(p.refund)]]
+    : [["Service", p.service_name], ["Provider", p.provider_name + (p.verified ? " · Verified" : " · Not verified")], ["Rating", `${p.rating} / 5`], ["Area", p.area], ["When", `${p.date} · ${p.slot}`], ["Charge", pkr(p.amount)]]
+  ).forEach(([k, v]) => dl.append(el("dt", "", k), el("dd", "", String(v))));
+  body.append(dl, el("div", "cf-note", cancel ? p.policy : p.price_note));
+  const act = el("div", "cf-actions");
+  const yes = el("button", "btn primary", cancel ? "Yes, cancel it" : "Confirm & pay");
+  const no = el("button", "btn ghost", "Not now");
+  const decide = async (decision) => {
+    yes.disabled = no.disabled = true;
+    try {
+      const r = await api("/api/confirm", { method: "POST", body: JSON.stringify({ session_id: state.sessionId, action_id: p.action_id, decision }) });
+      card.classList.add("done"); addMessage("assistant", r.reply);
+      if (r.trace) renderInsights(r.trace);
+      refreshDashboard();
+    } catch (err) { addMessage("assistant", err.message); yes.disabled = no.disabled = false; }
+  };
+  yes.onclick = () => decide("yes"); no.onclick = () => decide("no");
+  act.append(yes, no); body.appendChild(act); card.appendChild(body);
+  $("messages").appendChild(card); $("messages").scrollTop = $("messages").scrollHeight;
 }
 
-$("newChatBtn").addEventListener("click", () => {
-  state.sessionId = null; showView("chat"); renderWelcome(); renderTrace([]); refreshSessions(); refreshWallet();
-  $("chatInput").focus();
-});
+// Streaming: server se status, phir jawab lafz ba lafz
+async function sendMessage(text) {
+  text = (text || "").trim();
+  if (!text || state.busy) return;
+  state.busy = true; $("sendBtn").disabled = true;
+  addMessage("user", text); $("chatInput").value = ""; autosize();
+  const row = el("div", "row bot"); row.appendChild(logo("logo sm"));
+  const bubble = el("div", "bubble"); const status = el("span", "status"); status.append(el("span", "spin"), el("span", "", "Understanding your request..."));
+  bubble.appendChild(status); row.appendChild(bubble); $("messages").appendChild(row); $("messages").scrollTop = $("messages").scrollHeight;
+  const steps = [];
+  try {
+    const res = await fetch("/api/chat/stream", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + state.token },
+      body: JSON.stringify({ message: text, session_id: state.sessionId, area: state.location ? state.location.area : null }) });
+    if (res.status === 401) { signOut(); throw new Error("Please sign in again."); }
+    if (!res.ok || !res.body) throw new Error("Something went wrong. Please try again.");
+    const reader = res.body.getReader(), dec = new TextDecoder();
+    let buf = "", started = false, textNode = null, done = null;
+    const queue = []; let typing = null;
+    const typeNext = () => {   // har piece ko halka sa animate karo (smooth streaming)
+      if (!queue.length) { typing = null; return; }
+      textNode.textContent += queue.shift(); $("messages").scrollTop = $("messages").scrollHeight;
+      typing = setTimeout(typeNext, 22);
+    };
+    while (true) {
+      const { value, done: end } = await reader.read();
+      if (end) break;
+      buf += dec.decode(value, { stream: true });
+      let idx;
+      while ((idx = buf.indexOf("\n\n")) >= 0) {
+        const chunk = buf.slice(0, idx); buf = buf.slice(idx + 2);
+        const ev = (chunk.match(/^event: (.*)$/m) || [])[1], raw = (chunk.match(/^data: (.*)$/m) || [])[1];
+        if (!ev || !raw) continue;
+        const data = JSON.parse(raw);
+        if (ev === "status") status.lastChild.textContent = data.text;
+        else if (ev === "trace") { steps.push(data); renderInsights(steps, null, true); }
+        else if (ev === "start") { if (state.sessionId !== data.session_id) { state.sessionId = data.session_id; refreshSessions(); } }
+        else if (ev === "token") {
+          if (!started) { started = true; bubble.replaceChildren(); textNode = el("span", "cursor"); bubble.appendChild(textNode); }
+          queue.push(data.t); if (!typing) typeNext();
+        }
+        else if (ev === "done") done = data;
+        else if (ev === "error") throw new Error(data.message);
+      }
+    }
+    while (typing || queue.length) await new Promise((r) => setTimeout(r, 40));
+    if (textNode) textNode.classList.remove("cursor");
+    if (done) {
+      addSources(bubble, done.sources);
+      if (state.role === "developer") bubble.appendChild(el("span", "meta", `${(done.latency_ms / 1000).toFixed(1)}s · ${done.tokens} tokens`));
+      if (done.pending) addConfirm(done.pending);
+      if (state.role === "developer") renderInsights(steps, done);
+      if ($("chatTitle").textContent === "New conversation") $("chatTitle").textContent = text.slice(0, 48);
+      refreshDashboard();
+    }
+  } catch (err) {
+    bubble.replaceChildren(); bubble.textContent = err.message;
+  } finally {
+    state.busy = false; $("sendBtn").disabled = false; $("chatInput").focus();
+  }
+}
+function autosize() { const t = $("chatInput"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 150) + "px"; }
+$("chatInput").addEventListener("input", autosize);
+$("chatInput").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage($("chatInput").value); } });
+$("chatForm").addEventListener("submit", (e) => { e.preventDefault(); sendMessage($("chatInput").value); });
+
+// ---------------- Agent insights (sirf developer view) ----------------
+function renderInsights(steps, meta, live) {
+  const list = $("insList"); list.replaceChildren();
+  $("insMeta").textContent = meta ? `${(meta.latency_ms / 1000).toFixed(1)}s · ${meta.tokens} tokens · ${steps.length} steps` : live ? "Working live..." : "How Servio handled your last message";
+  if (!steps || !steps.length) { list.appendChild(el("li", "empty", "Send a message to see each agent step here.")); return; }
+  steps.forEach((s) => {
+    const li = el("li", "k-" + s.kind);
+    const r = el("div", "t-row"); r.append(el("span", "t-agent", s.agent), el("span", "kind", s.kind)); li.appendChild(r);
+    li.appendChild(el("div", "t-name", s.name + (s.ms ? ` · ${s.ms} ms` : "") + (s.tokens ? ` · ${s.tokens} tok` : "") + (s.model ? ` · ${s.model}` : "")));
+    if (s.detail) li.appendChild(el("div", "t-detail", s.detail));
+    list.appendChild(li);
+  });
+  list.scrollTop = list.scrollHeight;
+}
+function setInsights(open) {
+  $("insights").classList.toggle("hidden", !open);
+  document.querySelector(".chat-body").classList.toggle("with-ins", open);
+  $("insightBtn").classList.toggle("on", open);
+}
+$("insightBtn").onclick = () => setInsights($("insights").classList.contains("hidden"));
+$("insClose").onclick = () => setInsights(false);
+function applyRole() {
+  const dev = state.role === "developer";
+  $("insightBtn").classList.toggle("hidden", !dev);
+  if (!dev) setInsights(false); else if (window.innerWidth > 1200) setInsights(true);
+  $$(".js-dev").forEach((b) => b.classList.toggle("on", dev));
+  $$(".js-dev-label").forEach((x) => (x.textContent = dev ? "Developer view: on" : "Developer view"));
+}
+$$(".js-dev").forEach((b) => (b.onclick = () => {
+  $("userMenu").classList.add("hidden");
+  const dev = state.role === "developer";
+  $("devTitle").textContent = dev ? "Turn off developer view?" : "Developer view";
+  $("devText").textContent = dev ? "Agent insights will be hidden again." : "For developers and judges. Shows agent insights: handoffs, tool calls, timings and tokens. Enter your access code.";
+  $("devCodeWrap").classList.toggle("hidden", dev);
+  $("devConfirm").textContent = dev ? "Turn off" : "Turn on";
+  $("devError").textContent = ""; $("devCode").value = "";
+  $("devModal").classList.remove("hidden"); if (!dev) $("devCode").focus();
+}));
+$("devCancel").onclick = () => $("devModal").classList.add("hidden");
+$("devConfirm").onclick = async () => {
+  const enable = state.role !== "developer";
+  try {
+    const r = await api("/api/dev", { method: "POST", body: JSON.stringify({ code: $("devCode").value, enable }) });
+    state.role = r.role; applyRole(); $("devModal").classList.add("hidden");
+    toast(enable ? "Developer view is on." : "Developer view is off.");
+  } catch (err) { $("devError").textContent = err.message; }
+};
 
 // ---------------- Wallet + bookings ----------------
-let lastDashboard = null;
-async function refreshWallet() {
+async function refreshDashboard() {
+  if (!state.token) return null;
   try {
-    const d = await api("/api/dashboard");
-    lastDashboard = d;
-    $("walletBalance").textContent = pkr(d.wallet.balance_pkr);
-    const current = d.sessions.find((s) => s.id === state.sessionId);
-    const spent = current ? current.spent : 0;
+    const d = await api("/api/dashboard"); state.dashboard = d;
+    $$(".js-wallet-amt").forEach((x) => (x.textContent = pkr(d.wallet.balance_pkr)));
+    const cur = d.sessions.find((s) => s.id === state.sessionId), spent = cur ? cur.spent : 0;
     $("limitFill").style.width = Math.min(100, (spent / d.spend_limit_pkr) * 100) + "%";
-    $("limitText").textContent = `This chat: ${pkr(spent)} of ${pkr(d.spend_limit_pkr)} limit`;
+    $("limitText").textContent = `This chat: ${pkr(spent)} of ${pkr(d.spend_limit_pkr)}`;
     return d;
   } catch { return null; }
 }
-
 function renderBookings() {
-  const d = lastDashboard; if (!d) return;
-  $("statWallet").textContent = pkr(d.wallet.balance_pkr);
-  $("statBookings").textContent = d.bookings.filter((b) => b.status === "Confirmed").length;
-  $("statLimit").textContent = pkr(d.spend_limit_pkr);
-  $("statTickets").textContent = d.tickets.length;
-  const body = $("bookingRows"); body.replaceChildren();
+  const d = state.dashboard; if (!d) return;
+  $("bWallet").textContent = pkr(d.wallet.balance_pkr);
+  $("bConfirmed").textContent = d.bookings.filter((b) => b.status === "Confirmed").length;
+  $("bCancelled").textContent = d.bookings.filter((b) => b.status === "Cancelled").length;
+  $("bTickets").textContent = d.tickets.length;
+  const box = $("bookingCards"); box.replaceChildren();
   d.bookings.forEach((b) => {
-    const tr = el("tr");
-    [b.id, b.service_name, b.provider_name, b.area, b.date, b.slot, pkr(b.amount)].forEach((v) => tr.appendChild(el("td", "", v)));
-    const td = el("td"); td.appendChild(el("span", "status " + b.status, b.status)); tr.appendChild(td);
-    body.appendChild(tr);
+    const c = el("div", "bk"); const im = el("div", "bk-img"); im.style.backgroundImage = photo(SERVICE_PHOTO[b.service_name] || "home", 300);
+    const info = el("div", "bk-info");
+    info.append(el("b", "", b.service_name), el("small", "", `${b.provider_name} · ${b.area}`), el("small", "", `${b.date} · ${b.slot} · ${b.id}`));
+    const f = el("div", "bk-foot"); f.append(el("span", "", pkr(b.amount)), el("span", "st-badge " + b.status, b.status));
+    info.appendChild(f); c.append(im, info); box.appendChild(c);
   });
   $("noBookings").classList.toggle("hidden", d.bookings.length > 0);
   const tl = $("ticketList"); tl.replaceChildren();
@@ -218,71 +454,64 @@ function renderBookings() {
   if (!d.tickets.length) tl.appendChild(el("li", "muted", "No support tickets."));
 }
 
-// ---------------- Location (search + GPS) ----------------
+// ---------------- Location (A-Z list + search + GPS) ----------------
 async function loadLocalities() {
   if (state.localities.length) return;
   try { state.localities = (await api("/api/areas")).localities; } catch {}
-  renderLocList("");
 }
 function renderLocation() {
-  $("locLabel").textContent = state.location ? state.location.label : "Set your location";
-  $("locBtn").title = state.location ? `${state.location.label} (service area: ${state.location.area})` : "Choose your location";
+  $$(".js-loc-label").forEach((x) => (x.textContent = state.location ? state.location.label : "Set location"));
 }
 function setLocation(label, area) {
-  state.location = { label, area };
-  store.set("servio_location", JSON.stringify(state.location));
-  renderLocation();
-  $("locPop").classList.add("hidden");
-  toast(`Location set: ${label}`);
+  state.location = { label, area }; store.set("servio_location", JSON.stringify(state.location));
+  renderLocation(); $("locPop").classList.add("hidden"); toast("Location set: " + label);
 }
 function renderLocList(q) {
-  // Saari jagahein A se Z tak, har harf ka heading; search likhne par filter
   const list = $("locList"); list.replaceChildren();
   const query = q.trim().toLowerCase();
-  const hits = state.localities
-    .filter((l) => !query || l.name.toLowerCase().includes(query) || l.area.toLowerCase().includes(query))
-    .sort((a, b) => a.name.localeCompare(b.name));
-  $("locCount").textContent = query ? `${hits.length} matching places` : `${hits.length} places in Karachi, A to Z`;
+  const hits = state.localities.filter((l) => !query || l.name.toLowerCase().includes(query) || l.area.toLowerCase().includes(query)).sort((a, b) => a.name.localeCompare(b.name));
+  $("locCount").textContent = query ? `${hits.length} matching places` : `All ${hits.length} places in Karachi, A to Z`;
   if (!hits.length) { list.appendChild(el("li", "none", "No match. Try another spelling, or use your current location.")); return; }
   let letter = "";
   hits.forEach((l) => {
-    const first = l.name[0].toUpperCase();
-    if (first !== letter) { letter = first; list.appendChild(el("li", "letter", letter)); }
-    const li = el("li", "item");
-    li.append(el("span", "", l.name), el("small", "", l.name === l.area ? "Service area" : l.area));
-    li.addEventListener("click", () => setLocation(`${l.name}, Karachi`, l.area));
-    list.appendChild(li);
+    const f = l.name[0].toUpperCase();
+    if (f !== letter) { letter = f; list.appendChild(el("li", "letter", letter)); }
+    const li = el("li", "item"); li.append(el("span", "", l.name), el("small", "", l.name === l.area ? "Service area" : l.area));
+    li.onclick = () => setLocation(`${l.name}, Karachi`, l.area); list.appendChild(li);
   });
 }
-$("locBtn").addEventListener("click", (e) => {
+$$(".js-loc").forEach((b) => (b.onclick = (e) => {
   e.stopPropagation();
-  $("locPop").classList.toggle("hidden");
-  if (!$("locPop").classList.contains("hidden")) { $("locSearch").value = ""; renderLocList(""); $("locSearch").focus(); }
-});
+  const pop = $("locPop"), r = b.getBoundingClientRect();
+  if (!pop.classList.contains("hidden")) { pop.classList.add("hidden"); return; }
+  pop.classList.remove("hidden");
+  pop.style.top = Math.min(r.bottom + 10, innerHeight - 200) + "px";
+  pop.style.left = Math.max(12, Math.min(r.right - pop.offsetWidth, innerWidth - pop.offsetWidth - 12)) + "px";
+  $("locSearch").value = ""; renderLocList(""); $("locSearch").focus();
+}));
 $("locPop").addEventListener("click", (e) => e.stopPropagation());
 document.addEventListener("click", () => $("locPop").classList.add("hidden"));
+$("locClose").onclick = () => $("locPop").classList.add("hidden");
 $("locSearch").addEventListener("input", (e) => renderLocList(e.target.value));
-
-$("useGps").addEventListener("click", () => {
+$("useGps").onclick = () => {
   if (!navigator.geolocation) { $("gpsHint").textContent = "Location isn't supported in this browser."; return; }
   $("gpsHint").textContent = "Finding your exact location...";
   // Kuch seconds tak sab se accurate reading lo (laptop par pehli reading aksar kai km door hoti hai)
-  let best = null, done = false;
-  const finish = () => { if (done) return; done = true; navigator.geolocation.clearWatch(watch); if (best) useFix(best); };
+  let best = null, finished = false;
+  const finish = () => { if (finished) return; finished = true; navigator.geolocation.clearWatch(watch); if (best) useFix(best); };
   const watch = navigator.geolocation.watchPosition((pos) => {
     if (!best || pos.coords.accuracy < best.coords.accuracy) best = pos;
     $("gpsHint").textContent = `Improving accuracy... (±${Math.round(best.coords.accuracy)} m)`;
     if (best.coords.accuracy <= 60) finish();
-  }, () => { done = true; navigator.geolocation.clearWatch(watch); $("gpsHint").textContent = "Location permission was denied. Search your area below."; },
+  }, () => { finished = true; navigator.geolocation.clearWatch(watch); $("gpsHint").textContent = "Location permission was denied. Search your area below."; },
   { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
   setTimeout(finish, 9000);
-});
-
+};
 async function useFix(pos) {
   const { latitude: lat, longitude: lng, accuracy } = pos.coords;
   let label = "";
   try {
-    // Coordinates -> sab se qareeb sadak/mohalla (OpenStreetMap reverse geocoding)
+    // Coordinates -> sab se qareebi sadak / mohalla (OpenStreetMap reverse geocoding, free)
     const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1&accept-language=en`);
     const a = (await r.json()).address || {};
     const place = a.road || a.neighbourhood || a.quarter || a.residential || a.amenity;
@@ -294,235 +523,12 @@ async function useFix(pos) {
     if (!res.area) { $("gpsHint").textContent = res.message; return; }
     setLocation(label || `Near ${res.area}, Karachi`, res.area);
     $("gpsHint").textContent = accuracy > 1000
-      ? `Your device only gave an approximate location (±${(accuracy / 1000).toFixed(1)} km). If it's wrong, search your area below.`
+      ? `Approximate location from your device (±${(accuracy / 1000).toFixed(1)} km). If it's wrong, search your area.`
       : `Located within ±${Math.round(accuracy)} m`;
-    if (accuracy > 1000) { $("locPop").classList.remove("hidden"); }
+    if (accuracy > 1000) toast("Your device gave an approximate location. Please check it or search your area.");
   } catch (err) { $("gpsHint").textContent = err.message; }
 }
 
-// ---------------- Chat ----------------
-function renderWelcome() {
-  const box = $("messages"); box.replaceChildren();
-  const w = el("div", "welcome");
-  const bl = el("div", "big-logo"); bl.appendChild(logo());
-  const hour = new Date().getHours();
-  const greet = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-  w.append(bl, el("h2", "", `${greet}, ${(state.name || "").split(" ")[0]}`),
-           el("p", "", "How can Servio help today? Pick a suggestion or type in English or Roman Urdu."));
-  const grid = el("div", "sugg-grid");
-  [
-    ["wrench", "Book a home service", "AC repair in DHA tomorrow", "I need AC repair in DHA tomorrow"],
-    ["steth", "See a doctor", "GP consultation in Clifton, 9 Dec at 1 PM", "Book a GP consultation in Clifton on 9 Dec at 1 PM"],
-    ["book", "Ask about a policy", "Refund if the provider doesn't show up?", "Will I get a refund if the plumber doesn't show up?"],
-    ["wallet", "Check my wallet", "Balance and spending this chat", "What's my wallet balance?"],
-  ].forEach(([ic, title, sub, prompt]) => {
-    const b = el("button", "sugg");
-    const i = el("span", "s-ic"); i.appendChild(icon(ic));
-    const t = el("div"); t.append(el("b", "", title), el("span", "", sub));
-    b.append(i, t);
-    b.addEventListener("click", () => sendMessage(prompt));
-    grid.appendChild(b);
-  });
-  w.appendChild(grid);
-  box.appendChild(w);
-}
-
-function addMessage(role, text, extra = {}) {
-  const box = $("messages");
-  const w = box.querySelector(".welcome"); if (w) w.remove();
-  const isUser = role === "user";
-  const row = el("div", "row " + (isUser ? "user" : "bot"));
-  if (!isUser) { const av = el("div", "bot-av"); av.appendChild(logo()); row.appendChild(av); }
-  const b = el("div", "bubble", text);
-  if (extra.sources && extra.sources.length) b.appendChild(el("div", "sources", "Source · Servio policy FAQ: " + extra.sources.join("  |  ")));
-  if (extra.meta) b.appendChild(el("span", "meta", extra.meta));
-  row.appendChild(b);
-  box.appendChild(row);
-  box.scrollTop = box.scrollHeight;
-  return row;
-}
-
-function addConfirmCard(p) {
-  const card = el("div", "confirm-card");
-  const cancel = p.type === "cancel";
-  const head = el("div", "cc-head"); head.append(icon("shield"), el("span", "", cancel ? "Confirm cancellation" : "Confirm your booking"));
-  card.appendChild(head);
-  const dl = el("dl", "cc-grid");
-  const rows = cancel
-    ? [["Booking", p.booking_id], ["Service", p.service_name], ["Provider", p.provider_name], ["When", `${p.date} · ${p.slot}`],
-       ["Late fee", pkr(p.fee)], ["Refund", pkr(p.refund)]]
-    : [["Service", p.service_name], ["Provider", p.provider_name + (p.verified ? " · Verified" : " · Not verified")],
-       ["Rating", `${p.rating} / 5`], ["Area", p.area], ["When", `${p.date} · ${p.slot}`], ["Charge", pkr(p.amount)]];
-  rows.forEach(([k, v]) => dl.append(el("dt", "", k), el("dd", "", String(v))));
-  card.append(dl, el("div", "cc-note", cancel ? p.policy : p.price_note));
-  const actions = el("div", "cc-actions");
-  const yes = el("button", "btn-primary", cancel ? "Yes, cancel it" : "Confirm & pay");
-  const no = el("button", "btn-ghost", "Not now");
-  const decide = async (decision) => {
-    yes.disabled = no.disabled = true;
-    try {
-      const r = await api("/api/confirm", { method: "POST", body: JSON.stringify({ session_id: state.sessionId, action_id: p.action_id, decision }) });
-      card.classList.add("done");
-      addMessage("assistant", r.reply);
-      if (r.trace) renderTrace(r.trace);
-      refreshWallet();
-    } catch (err) { addMessage("assistant", err.message); yes.disabled = no.disabled = false; }
-  };
-  yes.addEventListener("click", () => decide("yes"));
-  no.addEventListener("click", () => decide("no"));
-  actions.append(yes, no);
-  card.appendChild(actions);
-  $("messages").appendChild(card);
-  $("messages").scrollTop = $("messages").scrollHeight;
-}
-
-async function sendMessage(text) {
-  text = (text || "").trim();
-  if (!text || state.busy) return;
-  state.busy = true; $("sendBtn").disabled = true;
-  addMessage("user", text);
-  $("chatInput").value = ""; autosize();
-  const typing = el("div", "row bot");
-  const av = el("div", "bot-av"); av.appendChild(logo());
-  const dots = el("div", "bubble typing"); dots.append(el("i"), el("i"), el("i"));
-  typing.append(av, dots);
-  $("messages").appendChild(typing); $("messages").scrollTop = $("messages").scrollHeight;
-  try {
-    const r = await api("/api/chat", { method: "POST", body: JSON.stringify({
-      message: text, session_id: state.sessionId, area: state.location ? state.location.area : null }) });
-    const isNew = state.sessionId !== r.session_id;
-    state.sessionId = r.session_id;
-    typing.remove();
-    addMessage("assistant", r.reply, { sources: r.sources, meta: `${(r.latency_ms / 1000).toFixed(1)}s · ${r.tokens} tokens` });
-    if (r.pending) addConfirmCard(r.pending);
-    if (r.trace) renderTrace(r.trace, r);
-    if (isNew) refreshSessions();
-    refreshWallet();
-  } catch (err) {
-    typing.remove(); addMessage("assistant", err.message);
-  } finally {
-    state.busy = false; $("sendBtn").disabled = false; $("chatInput").focus();
-  }
-}
-
-function autosize() { const t = $("chatInput"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 140) + "px"; }
-$("chatInput").addEventListener("input", autosize);
-$("chatInput").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage($("chatInput").value); } });
-$("chatForm").addEventListener("submit", (e) => { e.preventDefault(); sendMessage($("chatInput").value); });
-
-// ---------------- Agent activity (trace) ----------------
-function renderTrace(steps, r) {
-  const list = $("traceList"); list.replaceChildren();
-  $("traceMeta").textContent = r ? `Last reply: ${(r.latency_ms / 1000).toFixed(1)}s · ${r.tokens} tokens · ${steps.length} steps`
-                                 : "Every agent step and tool call · personal data masked";
-  if (!steps || !steps.length) { list.appendChild(el("li", "empty", "Send a message to watch the agents work.")); return; }
-  steps.forEach((s) => {
-    const li = el("li", "k-" + s.kind);
-    const row = el("div", "t-row"); row.append(el("span", "t-agent", s.agent), el("span", "kind", s.kind));
-    li.appendChild(row);
-    li.appendChild(el("div", "t-name", s.name + (s.ms ? ` · ${s.ms} ms` : "") + (s.tokens ? ` · ${s.tokens} tok` : "") + (s.model ? ` · ${s.model}` : "")));
-    if (s.detail) li.appendChild(el("div", "t-detail", s.detail));
-    list.appendChild(li);
-  });
-}
-function toggleTrace(force) {
-  const cv = $("chatView");
-  const wide = window.innerWidth > 1180;
-  if (wide) {
-    const hide = force !== undefined ? !force : !cv.classList.contains("no-trace");
-    cv.classList.toggle("no-trace", hide);
-    $("traceToggle").classList.toggle("on", !hide);
-  } else {
-    const open = force !== undefined ? force : !cv.classList.contains("trace-open");
-    cv.classList.toggle("trace-open", open);
-    $("traceToggle").classList.toggle("on", open);
-  }
-}
-$("traceToggle").addEventListener("click", () => toggleTrace());
-$("traceClose").addEventListener("click", () => toggleTrace(false));
-
-// Agent activity sirf "developer view" walon ko (judges/developers); aam users ko nahi
-function applyRole() {
-  const dev = state.role === "developer";
-  $("traceToggle").classList.toggle("hidden", !dev);
-  $("devBtn").classList.toggle("on", dev);
-  $("devBtn").title = dev ? "Developer view is on" : "Developer view";
-  if (!dev) { $("chatView").classList.add("no-trace"); $("chatView").classList.remove("trace-open"); }
-  else if (window.innerWidth > 1180) toggleTrace(true);
-}
-$("devBtn").addEventListener("click", () => {
-  const dev = state.role === "developer";
-  $("devTitle").textContent = dev ? "Turn off developer view?" : "Developer view";
-  $("devText").textContent = dev ? "Agent activity will be hidden again." :
-    "For developers and judges. Shows live agent activity: handoffs, tool calls, timings and tokens. Enter your access code.";
-  $("devCodeWrap").classList.toggle("hidden", dev);
-  $("devConfirm").textContent = dev ? "Turn off" : "Turn on";
-  $("devError").textContent = ""; $("devCode").value = "";
-  $("devModal").classList.remove("hidden");
-  if (!dev) $("devCode").focus();
-});
-$("devCancel").addEventListener("click", () => $("devModal").classList.add("hidden"));
-$("devModal").addEventListener("click", (e) => { if (e.target.id === "devModal") $("devModal").classList.add("hidden"); });
-$("devConfirm").addEventListener("click", async () => {
-  const enable = state.role !== "developer";
-  try {
-    const r = await api("/api/dev", { method: "POST", body: JSON.stringify({ code: $("devCode").value, enable }) });
-    state.role = r.role; applyRole(); $("devModal").classList.add("hidden");
-    toast(enable ? "Developer view is on." : "Developer view is off.");
-  } catch (err) { $("devError").textContent = err.message; }
-});
-
-// ---------------- 3D background (Three.js) ----------------
-function start3D() {
-  if (!window.THREE) return;   // CDN na chale to bhi app chalti rahe
-  const canvas = $("bg3d");
-  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
-  camera.position.z = 16;
-  const css = getComputedStyle(document.body);
-  const c1 = new THREE.Color(css.getPropertyValue("--shape-1").trim());
-  const c2 = new THREE.Color(css.getPropertyValue("--shape-2").trim());
-  const geos = [new THREE.IcosahedronGeometry(1.3, 0), new THREE.TorusGeometry(1, 0.38, 24, 60), new THREE.SphereGeometry(1, 40, 40), new THREE.TorusKnotGeometry(0.8, 0.26, 120, 16)];
-  const shapes = [];
-  for (let i = 0; i < 8; i++) {
-    const mat = new THREE.MeshPhysicalMaterial({ color: i % 2 ? c1 : c2, metalness: 0.25, roughness: 0.2, clearcoat: 1, transparent: true, opacity: 0.55 });
-    const m = new THREE.Mesh(geos[i % geos.length], mat);
-    m.position.set((Math.random() - 0.5) * 26, (Math.random() - 0.5) * 14, -4 - Math.random() * 6);
-    const s = 0.6 + Math.random() * 1.1; m.scale.set(s, s, s);
-    m.userData = { spin: 0.001 + Math.random() * 0.004, phase: Math.random() * 6.28 };
-    scene.add(m); shapes.push(m);
-  }
-  scene.add(new THREE.AmbientLight(0xffffff, 0.6));
-  const key = new THREE.DirectionalLight(0xffffff, 0.9); key.position.set(5, 8, 10); scene.add(key);
-  let mx = 0, my = 0;
-  window.addEventListener("pointermove", (e) => { mx = e.clientX / innerWidth - 0.5; my = e.clientY / innerHeight - 0.5; });
-  const resize = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
-  window.addEventListener("resize", resize); resize();
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  (function loop(t) {
-    shapes.forEach((m) => { m.rotation.x += m.userData.spin; m.rotation.y += m.userData.spin * 1.4; m.position.y += Math.sin(t / 1600 + m.userData.phase) * 0.004; });
-    camera.position.x += (mx * 1.6 - camera.position.x) * 0.03;
-    camera.position.y += (-my * 1.6 - camera.position.y) * 0.03;
-    camera.lookAt(0, 0, 0);
-    renderer.render(scene, camera);
-    if (!reduce) requestAnimationFrame(loop);
-  })(0);
-}
-
-// Auth card par mouse se halka 3D jhukaao
-document.addEventListener("pointermove", (e) => {
-  const card = document.querySelector(".auth-card");
-  if (!card || $("authView").classList.contains("hidden")) return;
-  const r = card.getBoundingClientRect();
-  const inside = e.clientX > r.left - 40 && e.clientX < r.right + 40 && e.clientY > r.top - 40 && e.clientY < r.bottom + 40;
-  if (!inside) { card.style.transform = ""; return; }
-  const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
-  card.style.transform = `perspective(1000px) rotateY(${x * 5}deg) rotateX(${-y * 5}deg)`;
-});
-
 // ---------------- Start ----------------
-start3D();
 setMode("signin");
-store.del("servio_token"); store.del("servio_name");   // purane versions ka saved login saaf
+go("auth");

@@ -19,7 +19,7 @@ from backend.tools import providers as prov
 from backend.tools import wallet
 
 
-def handle_message(user: dict, session_id: str, message: str, area: str | None = None) -> dict:
+def handle_message(user: dict, session_id: str, message: str, area: str | None = None, listener=None) -> dict:
     message = (message or "").strip()
     session = memory.get_session(user["id"], session_id) if session_id else None
     if not session:
@@ -27,6 +27,7 @@ def handle_message(user: dict, session_id: str, message: str, area: str | None =
     sid = session["id"]
     lang = guardrails.detect_language(message)
     tracer = Tracer(user["id"], sid)
+    tracer.listener = listener
 
     if not message:
         return {"session_id": sid, "reply": say(lang, "Please type a message.", "Kuch likhiye."), "trace": []}
