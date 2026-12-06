@@ -255,6 +255,13 @@ def session_detail(session_id: str, user=Depends(current_user)):
                                (session_id, user["id"]))}
 
 
+@app.delete("/api/sessions/{session_id}")
+def delete_session(session_id: str, user=Depends(current_user)):
+    if not memory.delete_session(user["id"], session_id):
+        raise HTTPException(status_code=404, detail="Chat not found")
+    return {"ok": True}
+
+
 @app.get("/api/dashboard")
 def dashboard(user=Depends(current_user)):
     return service.dashboard(user)

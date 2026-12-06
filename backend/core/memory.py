@@ -63,3 +63,13 @@ def recent_messages(user_id: str, session_id: str, limit: int = 8) -> list:
 def all_messages(user_id: str, session_id: str) -> list:
     return db.query("SELECT role, content, created_at FROM messages WHERE session_id = ? AND user_id = ? "
                     "ORDER BY seq", (session_id, user_id))
+
+
+def delete_session(user_id: str, session_id: str) -> bool:
+    """Chat history delete (sirf apni). Bookings mehfooz rehti hain."""
+    if not get_session(user_id, session_id):
+        return False
+    db.execute("DELETE FROM messages WHERE session_id = ? AND user_id = ?", (session_id, user_id))
+    db.execute("DELETE FROM traces WHERE session_id = ? AND user_id = ?", (session_id, user_id))
+    db.execute("DELETE FROM sessions WHERE id = ? AND user_id = ?", (session_id, user_id))
+    return True

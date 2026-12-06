@@ -12,7 +12,11 @@ No booking happens and no money is charged until the user presses **"Haan, confi
 
 **Live demo:** https://servio-haniya3.vercel.app
 
-![Servio app](docs/hero.png)
+![Servio assistant](docs/hero.png)
+
+| Sign in | Home | My bookings |
+|---|---|---|
+| ![Sign in](docs/screenshot_login.png) | ![Home](docs/screenshot_home.png) | ![Bookings](docs/screenshot_history.png) |
 
 ## Problem
 
@@ -31,7 +35,7 @@ Families in Karachi use separate apps, calls and WhatsApp messages for everyday 
 | Tools | `search_providers`, `check_availability`, `propose_booking`, `create_booking`, `cancel_booking` (through `propose_cancel`), `retrieve_policy`, `lookup_booking`, `wallet_charge` (simulated), `create_ticket` |
 | Guardrails | PKR 15,000 spend limit per session. Explicit confirmation is enforced **in code**: the LLM has no charge tool, and `/api/confirm` checks the pending `action_id`. Phone, email and CNIC are masked before logging. Prompt injection and requests for other people's data are refused before they reach the LLM. Out-of-scope requests are declined |
 | Memory | Area, language, last service and pending card are kept per session. Bookings, chats, wallet and traces are stored in a database and **survive a restart** |
-| Login | Signup and login use a PBKDF2 password hash and a signed token. Every user sees **only their own** chats, bookings and wallet |
+| Login | Three pages: Sign in → Home → Assistant. Login stays on refresh and ends when the tab is closed. Users can delete chats from their history. Signup and login use a PBKDF2 password hash and a signed token. Every user sees **only their own** chats, bookings and wallet |
 | Tracing | Every agent step, LLM call and tool call is recorded with its input/output (masked), time in ms, tokens and model. It appears live in the UI and is saved to `logs/app.log` and the `traces` table |
 | Hybrid AI | The LLM routes requests and talks to the user. Rules handle safety, money and data. If both LLMs are down, rule-based fallbacks still answer straight from the data |
 | Model fallback | **Groq** (llama-3.3-70b, then gpt-oss-120b) runs first. If it returns 429, an error or a timeout, Servio switches to **Gemini Flash-Lite** automatically, with a 60-second cooldown so users don't wait |

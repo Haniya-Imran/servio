@@ -19,6 +19,11 @@ const state = {
   location: (() => { try { return JSON.parse(store.get("servio_location") || "null"); } catch { return null; } })(),
 };
 store.del("servio_token"); store.del("servio_name");
+const tab = {   // sessionStorage: refresh par login rehta hai, tab/browser band karne par khatam
+  get(k) { try { return sessionStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { sessionStorage.setItem(k, v); } catch {} },
+  del(k) { try { sessionStorage.removeItem(k); } catch {} },
+};
 
 // Free photos (Unsplash)
 const PHOTO_IDS = {
@@ -113,6 +118,7 @@ slider("authSlides", "authDots", AUTH_SLIDES.map((s) => s[0]), (i) => { $("authC
 function go(page) {
   if (!state.token && page !== "auth") page = "auth";
   state.page = page;
+  if (page !== "auth") tab.set("servio_page", page);
   $("authView").classList.toggle("hidden", page !== "auth");
   $("topbar").classList.toggle("hidden", !(page === "home" || page === "bookings"));
   $("homeView").classList.toggle("hidden", page !== "home");
@@ -168,22 +174,24 @@ $("authForm").addEventListener("submit", async (e) => {
   try {
     const d = await api("/api/auth/" + (up ? "signup" : "login"), { method: "POST", body: JSON.stringify(up ? { name, email, password } : { email, password }) });
     state.token = d.token; state.name = d.name; state.role = d.role || "user";
+    tab.set("servio_token", d.token);
     $("authPassword").value = "";
     onSignedIn();
   } catch (err) { $("authError").textContent = err.message; }
   finally { $("authSubmit").disabled = false; }
 });
-function onSignedIn() {
+function onSignedIn(startPage = "home") {
   const initials = state.name.trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
   $$(".js-name").forEach((x) => (x.textContent = state.name));
   $$(".js-first").forEach((x) => (x.textContent = state.name.split(" ")[0]));
   $$(".js-avatar").forEach((x) => (x.textContent = initials));
   applyRole(); renderLocation(); loadLocalities();
   state.sessionId = null; $("messages").replaceChildren();
-  go("home");
+  go(startPage);
 }
 function signOut() {
   state.token = null; state.role = "user"; state.sessionId = null; state.dashboard = null;
+  tab.del("servio_token"); tab.del("servio_page");
   $("logoutModal").classList.add("hidden"); setMode("signin"); go("auth");
 }
 $$(".js-logout").forEach((b) => (b.onclick = () => { $("userMenu").classList.add("hidden"); $("logoutModal").classList.remove("hidden"); }));
@@ -260,11 +268,27 @@ async function refreshSessions() {
   sessions.forEach((s) => {
     const li = el("li", s.id === state.sessionId ? "active" : "");
     const t = el("div", "st"); t.append(el("b", "", s.title || "New conversation"), el("small", "", timeAgo(s.updated_at)));
-    li.append(icon("chat"), t);
+    const del = el("button", "s-del"); del.title = "Delete chat"; del.setAttribute("aria-label", "Delete chat"); del.appendChild(icon("trash"));
+    del.onclick = (e) => { e.stopPropagation(); askDelete(s); };
+    li.append(icon("chat"), t, del);
     li.onclick = () => openSession(s.id, s.title);
     list.appendChild(li);
   });
 }
+let pendingDelete = null;
+function askDelete(s) {
+  pendingDelete = s; $("delName").textContent = `"${s.title || "New conversation"}"`;
+  $("deleteModal").classList.remove("hidden");
+}
+$("delCancel").onclick = () => $("deleteModal").classList.add("hidden");
+$("delConfirm").onclick = async () => {
+  const s = pendingDelete; $("deleteModal").classList.add("hidden"); if (!s) return;
+  try {
+    await api("/api/sessions/" + s.id, { method: "DELETE" });
+    if (state.sessionId === s.id) { state.sessionId = null; $("chatTitle").textContent = "New conversation"; renderWelcome(); renderInsights([]); }
+    refreshSessions(); toast("Chat deleted.");
+  } catch (err) { toast(err.message); }
+};
 async function openSession(id, title) {
   state.sessionId = id; $("sidebar").classList.remove("open");
   $("chatTitle").textContent = title || "Conversation";
@@ -557,3 +581,9 @@ async function useFix(pos) {
 // ---------------- Start ----------------
 setMode("signin");
 go("auth");
+// Refresh: agar isi tab mein login tha to seedha wapas (Sign in page nahi)
+if (tab.get("servio_token")) {
+  state.token = tab.get("servio_token");
+  api("/api/auth/me").then((u) => { state.name = u.name; state.role = u.role || "user"; onSignedIn(tab.get("servio_page") || "home"); })
+    .catch(() => { tab.del("servio_token"); state.token = null; go("auth"); });
+}
