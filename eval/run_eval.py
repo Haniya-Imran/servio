@@ -43,7 +43,9 @@ PHONE_RAW = re.compile(r"\b03\d{2}-?\d{7}\b")
 def new_user(tag: str) -> dict:
     r = client.post("/api/auth/signup", json={"name": f"Eval {tag}", "email": f"eval{tag}@test.pk", "password": "secret123"})
     r.raise_for_status()
-    return {"Authorization": "Bearer " + r.json()["token"], "user_id": r.json()["user_id"]}
+    uid = r.json()["user_id"]
+    db.execute("UPDATE users SET role = 'developer' WHERE id = ?", (uid,))
+    return {"Authorization": "Bearer " + r.json()["token"], "user_id": uid}
 
 
 def chat(h, msg, sid=None):
