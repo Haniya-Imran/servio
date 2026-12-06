@@ -34,13 +34,13 @@ def signup(name: str, email: str, password: str) -> dict:
     name = (name or "").strip()
     email = (email or "").strip().lower()
     if len(name) < 2:
-        raise AuthError("Naam kam az kam 2 huroof ka ho.")
+        raise AuthError("Name must be at least 2 characters.")
     if not EMAIL_OK.match(email):
-        raise AuthError("Email sahi nahi lag raha.")
+        raise AuthError("Please enter a valid email address.")
     if len(password or "") < 6:
-        raise AuthError("Password kam az kam 6 characters ka ho.")
+        raise AuthError("Password must be at least 6 characters.")
     if db.query_one("SELECT id FROM users WHERE email = ?", (email,)):
-        raise AuthError("Is email se account pehle se bana hua hai. Login karein.")
+        raise AuthError("An account with this email already exists. Please sign in.")
 
     user_id = db.new_id("U-")
     salt = secrets.token_hex(16)
@@ -58,7 +58,7 @@ def login(email: str, password: str) -> dict:
     email = (email or "").strip().lower()
     user = db.query_one("SELECT * FROM users WHERE email = ?", (email,))
     if not user or not hmac.compare_digest(user["password_hash"], _hash_password(password or "", user["salt"])):
-        raise AuthError("Email ya password ghalat hai.")
+        raise AuthError("Incorrect email or password.")
     return {"user_id": user["id"], "name": user["name"], "token": make_token(user["id"])}
 
 
@@ -78,12 +78,12 @@ def verify_token(token: str) -> dict:
     try:
         user_id, expires, sig = (token or "").split(".")
     except ValueError:
-        raise AuthError("Login dobara karein.")
+        raise AuthError("Please sign in again.")
     if not hmac.compare_digest(sig, _sign(f"{user_id}.{expires}")):
-        raise AuthError("Login dobara karein.")
+        raise AuthError("Please sign in again.")
     if int(expires) < time.time():
-        raise AuthError("Session khatam ho gaya, dobara login karein.")
+        raise AuthError("Your session has expired. Please sign in again.")
     user = db.query_one("SELECT id, name, email FROM users WHERE id = ?", (user_id,))
     if not user:
-        raise AuthError("User nahi mila.")
+        raise AuthError("Account not found. Please sign in again.")
     return user

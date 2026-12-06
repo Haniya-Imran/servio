@@ -44,7 +44,7 @@ def chat(messages: list, tools: list | None = None, tracer=None, agent: str = ""
     for prov in candidates():
         key = prov["key"]
         if not key:
-            errors.append(f"{prov['name']}: key nahi")
+            errors.append(f"{prov['name']}: no API key")
             continue
         cool_id = f"{prov['name']}:{prov['model']}"
         if _cooldown_until.get(cool_id, 0) > time.time():

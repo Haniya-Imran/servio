@@ -18,10 +18,10 @@ def propose_booking(provider_id: str, date: str, slot: str, area: str = "") -> d
     """Booking ki parchi: sab check karo (provider, date, slot khaali hai?), magar book mat karo."""
     p = prov.provider_by_id(provider_id)
     if not p:
-        return {"error": f"Provider {provider_id} nahi mila."}
+        return {"error": f"Provider {provider_id} not found."}
     day = prov.parse_date(date)
     if not day:
-        return {"error": f"Date '{date}' samajh nahi aayi."}
+        return {"error": f"Could not understand the date '{date}'."}
     problem = prov.date_problem(day)
     if problem:
         return {"error": problem}
@@ -30,11 +30,11 @@ def propose_booking(provider_id: str, date: str, slot: str, area: str = "") -> d
         slot = "0" + slot
     free = prov.check_availability(p["provider_id"], day.isoformat()).get("free_slots", [])
     if slot not in free:
-        return {"error": f"{slot} ka slot {day.isoformat()} ko khaali nahi.", "free_slots": free}
+        return {"error": f"The {slot} slot on {day.isoformat()} is not free.", "free_slots": free}
     svc = prov.load_services()[p["service_id"]]
     canon_area = prov.normalize_area(area) or ""
     if canon_area and canon_area not in p["areas"]:
-        return {"error": f"{p['provider_name']} {canon_area} mein service nahi dete."}
+        return {"error": f"{p['provider_name']} does not serve {canon_area}."}
     return {
         "type": "booking",
         "action_id": db.new_id("A-"),
@@ -43,7 +43,7 @@ def propose_booking(provider_id: str, date: str, slot: str, area: str = "") -> d
         "service_id": svc["service_id"], "service_name": svc["service_name"], "category": svc["category"],
         "area": canon_area or p["areas"][0], "date": day.isoformat(), "slot": slot,
         "amount": svc["min_price_pkr"],
-        "price_note": f"Booking fee PKR {svc['min_price_pkr']:,}. Final quote provider kaam se pehle confirm karega "
+        "price_note": f"Booking fee PKR {svc['min_price_pkr']:,}. The provider confirms the final quote before starting "
                       f"(range PKR {svc['min_price_pkr']:,}-{svc['max_price_pkr']:,}).",
     }
 
@@ -61,7 +61,7 @@ def create_booking(user_id: str, session_id: str, proposal: dict) -> dict:
         )
     except Exception as e:
         if db.is_unique_violation(e):
-            return {"ok": False, "error": "Yeh slot abhi abhi kisi aur ne book kar liya."}
+            return {"ok": False, "error": "This slot was just booked by someone else."}
         raise
     return {"ok": True, "booking_id": booking_id}
 
@@ -75,19 +75,19 @@ def propose_cancel(user_id: str, booking_id: str) -> dict:
     """Cancel ki parchi + policy ke mutabiq fee (2 ghante se kam = home services par PKR 200)."""
     b = db.query_one("SELECT * FROM bookings WHERE id = ? AND user_id = ?", ((booking_id or "").upper(), user_id))
     if not b:
-        return {"error": f"Booking {booking_id} aap ke account mein nahi mili."}
+        return {"error": f"Booking {booking_id} was not found in your account."}
     if b["status"] != "Confirmed":
-        return {"error": f"Booking {b['id']} pehle se {b['status']} hai."}
+        return {"error": f"Booking {b['id']} is already {b['status']}."}
     hours = _hours_until(b["date"], b["slot"])
     if hours < 0:
-        return {"error": "Is booking ka waqt guzar chuka hai, ab cancel nahi ho sakti. Support se baat karein."}
+        return {"error": "This booking time has already passed, so it can't be cancelled. Please contact support."}
     fee = 200 if (hours < 2 and b["category"] == "Home Services") else 0
     return {
         "type": "cancel", "action_id": db.new_id("A-"), "booking_id": b["id"],
         "service_name": b["service_name"], "provider_name": b["provider_name"],
         "date": b["date"], "slot": b["slot"], "amount": b["amount"], "fee": fee,
         "refund": b["amount"] - fee,
-        "policy": "Slot se 2 ghante pehle tak cancel free hai; late cancel par home services ki fee PKR 200.",
+        "policy": "Free cancellation up to 2 hours before the slot; late cancellation fee for home services is PKR 200.",
     }
 
 
@@ -112,7 +112,7 @@ def lookup_booking(user_id: str, booking_id: str) -> dict:
                     "service_name": row["service_name"], "area": row["area"],
                     "scheduled_for": row["scheduled_for"], "status": row["status"],
                     "quoted_price_pkr": row["quoted_price_pkr"], "refund_eligible": row["refund_eligible"]}
-    return {"found": False, "booking_id": bid, "message": f"Booking {bid} hamare records mein nahi mili."}
+    return {"found": False, "booking_id": bid, "message": f"Booking {bid} was not found in our records."}
 
 
 def list_my_bookings(user_id: str) -> list:
@@ -140,4 +140,4 @@ def create_ticket(user_id: str, session_id: str, subject: str, message: str) -> 
                (ticket_id, user_id, session_id, (subject or "Complaint")[:120], mask_text(message)[:1000],
                 "Open", config.now_iso()))
     return {"ticket_id": ticket_id, "status": "Open",
-            "message": "Human support (9am-9pm) is ticket par aap se rabta karegi."}
+            "message": "Human support (9am-9pm) will contact you about this ticket."}

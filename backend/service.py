@@ -85,7 +85,7 @@ def confirm_action(user: dict, session_id: str, action_id: str, decision: str) -
     """Confirmation card ka faisla. Yahi ek jagah hai jahan booking banti hai aur paise kat'te hain."""
     session = memory.get_session(user["id"], session_id)
     if not session:
-        return {"ok": False, "reply": "Session nahi mila."}
+        return {"ok": False, "reply": "Chat not found."}
     tracer = Tracer(user["id"], session_id)
     pending = memory.get_pending(session)
     agent = "Payment Agent"
@@ -94,7 +94,7 @@ def confirm_action(user: dict, session_id: str, action_id: str, decision: str) -
     if not pending or pending.get("action_id") != action_id:
         tracer.add(agent, "guardrail", "confirmation rejected", "No matching pending action (expired or fake)")
         tracer.save()
-        return {"ok": False, "reply": "Yeh confirmation purani ho chuki hai. Dobara request karein.", "trace": tracer.steps}
+        return {"ok": False, "reply": "This confirmation has expired. Please ask again.", "trace": tracer.steps}
 
     memory.update_session(session_id, pending="")   # parchi ek hi dafa use ho sakti hai
     lang = session.get("language") or "roman_urdu"
@@ -131,13 +131,13 @@ def confirm_action(user: dict, session_id: str, action_id: str, decision: str) -
         created = tracer.tool("Home/Health Agent", bk.create_booking, user_id=user["id"], session_id=session_id,
                               proposal=pending)
         if not created.get("ok"):
-            return _finish(user, session_id, tracer, created.get("error", "Booking nahi ho saki."), ok=False)
+            return _finish(user, session_id, tracer, created.get("error", "The booking could not be completed."), ok=False)
         charge = tracer.tool(agent, wallet.wallet_charge, user_id=user["id"], session_id=session_id,
                              amount=amount, booking_id=created["booking_id"])
         if not charge.get("ok"):
             bk.cancel_booking(user["id"], created["booking_id"])   # paise na kate to booking wapas
             tracer.add(agent, "error", "charge failed -> booking rolled back", charge.get("error", ""))
-            return _finish(user, session_id, tracer, charge.get("error", "Payment nahi ho saki."), ok=False)
+            return _finish(user, session_id, tracer, charge.get("error", "The payment could not be completed."), ok=False)
         memory.update_session(session_id, spent=spent + amount)
         reply = say(lang,
                     f"Booked! {pending['service_name']} with {pending['provider_name']} on {pending['date']} at "
@@ -151,7 +151,7 @@ def confirm_action(user: dict, session_id: str, action_id: str, decision: str) -
     if pending["type"] == "cancel":
         done = tracer.tool("Policy & Support Agent", bk.cancel_booking, user_id=user["id"], booking_id=pending["booking_id"])
         if not done.get("ok"):
-            return _finish(user, session_id, tracer, "Booking cancel nahi ho saki (shayad pehle hi cancel hai).", ok=False)
+            return _finish(user, session_id, tracer, "The booking could not be cancelled (it may already be cancelled).", ok=False)
         refund = tracer.tool(agent, wallet.wallet_refund, user_id=user["id"], session_id=session_id,
                              amount=int(pending["refund"]), booking_id=pending["booking_id"])
         reply = say(lang,

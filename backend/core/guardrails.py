@@ -79,10 +79,10 @@ def check_input(text: str, lang: str):
 def check_spend(already_spent: int, amount: int):
     """Spend limit. (ok, message)"""
     if amount <= 0:
-        return False, "Amount sahi nahi."
+        return False, "Invalid amount."
     if already_spent + amount > config.SPEND_LIMIT_PKR:
         left = max(config.SPEND_LIMIT_PKR - already_spent, 0)
-        return False, (f"Is session ki kharche ki hadd PKR {config.SPEND_LIMIT_PKR:,} hai. "
-                       f"Pehle hi PKR {already_spent:,} kharch ho chuke hain, sirf PKR {left:,} baqi hain, "
-                       f"is liye PKR {amount:,} ka charge nahi ho sakta.")
+        return False, (f"Spending limit reached: this session allows PKR {config.SPEND_LIMIT_PKR:,}. "
+                       f"PKR {already_spent:,} is already spent and only PKR {left:,} is left, "
+                       f"so PKR {amount:,} can't be charged. Nothing was booked or charged.")
     return True, ""

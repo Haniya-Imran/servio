@@ -24,7 +24,7 @@ def wallet_charge(user_id: str, session_id: str, amount: int, booking_id: str = 
     changed = db.execute("UPDATE wallets SET balance = balance - ? WHERE user_id = ? AND balance >= ?",
                          (amount, user_id, amount))
     if changed == 0:
-        return {"ok": False, "error": "Wallet mein itne paise nahi hain."}
+        return {"ok": False, "error": "Not enough balance in the wallet."}
     db.execute("INSERT INTO wallet_tx (id, user_id, session_id, booking_id, amount, type, created_at) "
                "VALUES (?,?,?,?,?,?,?)",
                (db.new_id("TX-"), user_id, session_id, booking_id, -amount, "charge", config.now_iso()))

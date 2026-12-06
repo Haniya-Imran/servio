@@ -51,7 +51,7 @@ async def db_middleware(request: Request, call_next):
 @app.exception_handler(Exception)
 async def unexpected(request: Request, exc: Exception):
     logger.exception("unhandled error on %s", request.url.path)
-    return JSONResponse(status_code=500, content={"detail": "Server par masla aa gaya. Dobara koshish karein."})
+    return JSONResponse(status_code=500, content={"detail": "Something went wrong on the server. Please try again."})
 
 
 # ---------------- Request shapes (input validation) ----------------
@@ -81,6 +81,7 @@ class ConfirmIn(BaseModel):
 class LocateIn(BaseModel):
     lat: float
     lng: float
+    label: str | None = Field(default=None, max_length=300)   # browser se mila mohallay ka naam
 
 
 def current_user(authorization: str = Header(default="")) -> dict:
@@ -122,7 +123,7 @@ def chat(body: ChatIn, user=Depends(current_user)):
 @app.post("/api/confirm")
 def confirm(body: ConfirmIn, user=Depends(current_user)):
     if body.decision not in ("yes", "no"):
-        raise HTTPException(status_code=400, detail="decision 'yes' ya 'no' ho")
+        raise HTTPException(status_code=400, detail="decision must be 'yes' or 'no'")
     return service.confirm_action(user, body.session_id, body.action_id, body.decision)
 
 
@@ -140,7 +141,7 @@ def new_session(user=Depends(current_user)):
 def session_detail(session_id: str, user=Depends(current_user)):
     s = memory.get_session(user["id"], session_id)
     if not s:
-        raise HTTPException(status_code=404, detail="Session nahi mila")
+        raise HTTPException(status_code=404, detail="Chat not found")
     return {"session": {k: s[k] for k in ("id", "title", "area", "spent")},
             "pending": memory.get_pending(s),
             "messages": memory.all_messages(user["id"], session_id),
@@ -167,7 +168,8 @@ AREA_CENTERS = {
 
 @app.get("/api/areas")
 def areas():
-    return {"areas": prov.AREAS}
+    """12 service areas + 270+ mohallay (search ke liye), har mohalla apne service area se juda."""
+    return {"areas": prov.AREAS, "localities": prov.load_localities()}
 
 
 @app.post("/api/locate")
@@ -183,8 +185,10 @@ def locate(body: LocateIn, user=Depends(current_user)):
     here = (body.lat, body.lng)
     name, dist = min(((n, km(here, c)) for n, c in AREA_CENTERS.items()), key=lambda x: x[1])
     if dist > 25:
-        return {"area": None, "message": "Aap Karachi ke hamare service areas se door lagte hain. Area khud select karein."}
-    return {"area": name, "distance_km": round(dist, 1)}
+        return {"area": None, "message": "You seem to be outside our Karachi service areas. Please pick your area from the list."}
+    # Mohallay ka naam (jaise "Block 13-D, Gulshan-e-Iqbal") se service area mile to woh, warna qareeb tareen
+    by_label = prov.normalize_area(body.label or "")
+    return {"area": by_label or name, "matched_by": "place name" if by_label else "nearest area"}
 
 
 @app.get("/api/health")

@@ -82,9 +82,21 @@ def provider_by_id(provider_id: str):
     return next((p for p in load_providers() if p["provider_id"] == pid), None)
 
 
+@lru_cache(maxsize=1)
+def load_localities() -> list[dict]:
+    """Karachi ke 270+ mohallay/blocks, har ek apne service area se juda (jaise Tariq Road -> PECHS)."""
+    with open(config.DATA_DIR / "localities.json", encoding="utf-8") as f:
+        return json.load(f)
+
+
 def normalize_area(text: str):
-    """'gulshan e iqbal', ' DHA ' -> sahi naam. Na mile to None."""
+    """'gulshan e iqbal', ' DHA ', 'Tariq Road' -> service area ka sahi naam. Na mile to None."""
     low = re.sub(r"\s+", " ", (text or "").lower().replace("-", " ")).strip()
+    for loc in sorted(load_localities(), key=lambda l: len(l["name"]), reverse=True):   # lamba naam pehle
+        name = re.sub(r"\s+", " ", loc["name"].lower().replace("-", " "))
+        name = re.sub(r"\s*\(.*?\)", "", name).strip()
+        if len(name) >= 4 and re.search(rf"\b{re.escape(name)}\b", low):
+            return loc["area"]
     for alias in sorted(AREA_ALIASES, key=len, reverse=True):   # lamba naam pehle (north nazimabad > nazimabad)
         if re.search(rf"\b{re.escape(alias.replace('-', ' '))}\b", low):
             return AREA_ALIASES[alias]
@@ -153,18 +165,18 @@ def search_providers(service: str, area: str, date: str = "", limit: int = 3) ->
     """Area + service ke verified providers, rating ke order mein (top 3). date do to khaali slots bhi."""
     sid = normalize_service(service)
     if not sid:
-        return {"error": f"Service '{service}' samajh nahi aayi.",
+        return {"error": f"Could not understand the service '{service}'.",
                 "available_services": [s["service_name"] for s in load_services().values()
                                        if s["category"] in ("Home Services", "Health", "Education")]}
     canon_area = normalize_area(area)
     if not canon_area:
-        return {"error": f"Area '{area}' hamari list mein nahi.", "areas": AREAS}
+        return {"error": f"Area '{area}' is not in our service areas.", "areas": AREAS}
 
     day = None
     if date:
         day = parse_date(date)
         if not day:
-            return {"error": f"Date '{date}' samajh nahi aayi. Format: 2026-12-09"}
+            return {"error": f"Could not understand the date '{date}'. Format: 2026-12-09"}
         problem = date_problem(day)
         if problem:
             return {"error": problem}
@@ -196,7 +208,7 @@ def search_providers(service: str, area: str, date: str = "", limit: int = 3) ->
         "booking_fee_pkr": svc["min_price_pkr"],
         "only_unverified_available": bool(matches) and not verified,
         "providers": results,
-        "note": "" if results else "Is din/area mein koi khaali provider nahi mila. Doosra din try karein.",
+        "note": "" if results else "No free provider found for this day/area. Try another day.",
     }
 
 
@@ -204,10 +216,10 @@ def check_availability(provider_id: str, date: str) -> dict:
     """Ek provider ke kisi din ke khaali slots."""
     p = provider_by_id(provider_id)
     if not p:
-        return {"error": f"Provider {provider_id} nahi mila."}
+        return {"error": f"Provider {provider_id} not found."}
     day = parse_date(date)
     if not day:
-        return {"error": f"Date '{date}' samajh nahi aayi."}
+        return {"error": f"Could not understand the date '{date}'."}
     problem = date_problem(day)
     if problem:
         return {"error": problem}
@@ -218,8 +230,8 @@ def check_availability(provider_id: str, date: str) -> dict:
 def date_problem(day: date):
     """Purani date ya data ke bahar wali date par saaf message."""
     if day < config.today():
-        return f"{day.isoformat()} guzar chuki hai. Aaj ({config.today().isoformat()}) ya aage ki date chunein."
+        return f"{day.isoformat()} has already passed. Choose today ({config.today().isoformat()}) or a later date."
     days = sorted({d for (_, d) in load_availability()})
     if day.isoformat() > days[-1]:
-        return f"Abhi sirf {days[0]} se {days[-1]} tak ke slots available hain."
+        return f"Slots are only available from {days[0]} to {days[-1]}."
     return None
