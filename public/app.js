@@ -25,8 +25,13 @@ const PHOTO_IDS = {
   ac: "1761330440311-16e160cad236", doctor: "1631217868264-e5b90bb7e133", plumber: "1749532125405-70950966b0e5",
   cleaning: "1758273238415-01ec03d9ef27", electrician: "1621905251189-08b45d6a269e", lab: "1576091160550-2173dba999ef",
   home: "1583847268964-b28dc8f51f92", dental: "1666214277730-e9c7e755e5a3",
+  family: "1758691462126-2ee47c8bf9e7", carpenter: "1779031242515-205111711b23", tutor: "1758525860435-502240649c59",
+  physio: "1649751361457-01d3a696c7e6", living2: "1758565811178-6341e9999f48", ac2: "1762341123870-d706f257a12e",
+  kitchen: "1757387240036-d7eb9b096c40", cleaning2: "1686178827149-6d55c72d81df", plumber2: "1676210134188-4c05dd172f89",
+  electrician2: "1758101755915-462eddc23f57", living3: "1600210491892-03d54c0aaf87", tutor2: "1758525861793-9258e09708e2",
 };
-const photo = (key, w = 1400) => `url("https://images.unsplash.com/photo-${PHOTO_IDS[key] || PHOTO_IDS.home}?auto=format&fit=crop&w=${w}&q=72")`;
+const photoUrl = (key, w = 1400) => `https://images.unsplash.com/photo-${PHOTO_IDS[key] || PHOTO_IDS.home}?auto=format&fit=crop&w=${w}&q=72`;
+const photo = (key, w = 1400) => `url("${photoUrl(key, w)}")`;
 const SERVICE_PHOTO = { "AC Repair": "ac", "Plumber": "plumber", "Electrician": "electrician", "Deep Cleaning": "cleaning",
   "GP Consultation": "doctor", "Lab Test at Home": "lab", "Dental Check-up": "dental", "Physiotherapy Session": "doctor" };
 
@@ -75,10 +80,15 @@ function slider(boxId, dotsId, keys, onChange, every = 5500) {
   const box = $(boxId), dots = $(dotsId);
   const slides = keys.map((k) => { const s = el("div", "slide"); s.style.backgroundImage = photo(k, 1800); box.appendChild(s); return s; });
   const btns = keys.map((_, i) => { const b = el("button"); b.setAttribute("aria-label", "Slide " + (i + 1)); b.onclick = () => show(i, true); dots.appendChild(b); return b; });
+  const broken = new Set();
+  // Koi photo load na ho to us slide ko chhor do (khaali slide na dikhe)
+  keys.forEach((k, idx) => { const im = new Image(); im.onerror = () => { broken.add(idx); btns[idx].classList.add("hidden"); }; im.src = photoUrl(k, 1800); });
   let i = 0, timer;
   function show(n, manual) {
     slides[i].classList.remove("on"); btns[i].classList.remove("on");
     i = (n + keys.length) % keys.length;
+    let guard = 0;
+    while (broken.has(i) && guard++ < keys.length) i = (i + 1) % keys.length;
     slides[i].classList.add("on"); btns[i].classList.add("on");
     if (onChange) onChange(i);
     if (manual) { clearInterval(timer); timer = setInterval(() => show(i + 1), every); }
@@ -88,9 +98,14 @@ function slider(boxId, dotsId, keys, onChange, every = 5500) {
 const AUTH_SLIDES = [
   ["ac", "AC repair · tomorrow evening · verified technician"],
   ["doctor", "GP consultation · Clifton · confirmed in seconds"],
-  ["plumber", "Plumber · Gulshan-e-Iqbal · no-show means full refund"],
+  ["plumber", "Plumber · Gulshan-e-Iqbal · full refund if they don't show up"],
   ["cleaning", "Deep cleaning · this weekend · price shown upfront"],
   ["electrician", "Electrician · DHA · booked in Roman Urdu"],
+  ["family", "Family doctor visit · North Nazimabad · no waiting room"],
+  ["carpenter", "Carpenter · PECHS · verified and rated"],
+  ["tutor", "Home tutor · evening slot · right at your table"],
+  ["physio", "Physiotherapy session · at home · trusted professional"],
+  ["lab", "Lab test at home · no clinic trip needed"],
 ];
 slider("authSlides", "authDots", AUTH_SLIDES.map((s) => s[0]), (i) => { $("authCaption").textContent = AUTH_SLIDES[i][1]; });
 
@@ -104,6 +119,7 @@ function go(page) {
   $("assistantView").classList.toggle("hidden", page !== "assistant");
   $("bookingsView").classList.toggle("hidden", page !== "bookings");
   $$(".tlink").forEach((b) => b.classList.toggle("active", b.dataset.go === page));
+  requestAnimationFrame(moveIndicator);
   $$(".snav").forEach((b) => b.classList.toggle("active", b.dataset.go === page));
   $("userMenu").classList.add("hidden"); $("locPop").classList.add("hidden"); $("sidebar").classList.remove("open");
   window.scrollTo(0, 0);
@@ -117,6 +133,15 @@ document.addEventListener("click", (e) => {
   const a = e.target.closest("[data-ask]");
   if (a) { startChat(a.dataset.ask); }
 });
+
+// Top nav ke neeche chalti hui line (active page ke neeche)
+function moveIndicator() {
+  const a = document.querySelector(".tlink.active"), ind = document.querySelector(".nav-ind");
+  if (!a || !ind || !a.offsetWidth) return;
+  ind.style.left = a.offsetLeft + 14 + "px"; ind.style.width = a.offsetWidth - 28 + "px";
+}
+window.addEventListener("resize", moveIndicator);
+if (document.fonts) document.fonts.ready.then(moveIndicator);
 
 // ---------------- Page 1: Auth ----------------
 let mode = "signin";
@@ -188,7 +213,7 @@ function renderHome() {
   });
   if (homeReady) return;
   homeReady = true;
-  slider("heroSlides", "heroDots", ["home", "ac", "doctor", "cleaning", "plumber"], null, 6000);
+  slider("heroSlides", "heroDots", ["home", "ac2", "living2", "doctor", "kitchen", "cleaning2", "plumber2", "electrician2", "living3", "tutor2"], null, 6000);
   $$(".d-img").forEach((d) => (d.style.backgroundImage = photo(d.dataset.photo, 600)));
   const grid = $("serviceGrid");
   SERVICES.forEach(([key, cat, name, from, prompt]) => {
