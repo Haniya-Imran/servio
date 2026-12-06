@@ -3,7 +3,7 @@
 ## 1. Title
 **Servio**: your Sahulat concierge
 Multi-agent AI that books home and health services in Roman Urdu or English
-FemHack 2026 · AI&DS Final · Option 4 · **Built by Haniya Imran**
+**Built by Haniya Imran**
 
 ## 2. Problem
 - 12% of bookings are no-shows and 12% are cancelled (8,073 bookings)
