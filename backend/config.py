@@ -26,8 +26,10 @@ WRITE_DIR = Path("/tmp") if ON_VERCEL else PROJECT_DIR
 # ---- LLM keys (dono rakhte hain: Groq pehle, busy ho to Gemini) ----
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+# Comma se kai models de sakte hain: pehla na chale (busy / band) to agla
+GROQ_MODELS = [m.strip() for m in os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile,openai/gpt-oss-120b").split(",") if m.strip()]
+GEMINI_MODELS = [m.strip() for m in os.getenv(
+    "GEMINI_MODEL", "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.8-flash,gemini-2.5-flash").split(",") if m.strip()]
 LLM_TIMEOUT_SECONDS = float(os.getenv("LLM_TIMEOUT_SECONDS", "20"))
 
 # ---- Database ----

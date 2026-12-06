@@ -14,18 +14,21 @@ import httpx
 
 from backend import config
 
-PROVIDERS = [
-    {"name": "groq", "url": "https://api.groq.com/openai/v1/chat/completions",
-     "key": lambda: config.GROQ_API_KEY, "model": lambda: config.GROQ_MODEL},
-    {"name": "gemini", "url": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-     "key": lambda: config.GEMINI_API_KEY, "model": lambda: config.GEMINI_MODEL},
-]
+GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+
+
+def candidates() -> list[dict]:
+    """Koshish ki tarteeb: pehle Groq ke models, phir Gemini ke models."""
+    out = [{"name": "groq", "url": GROQ_URL, "key": config.GROQ_API_KEY, "model": m} for m in config.GROQ_MODELS]
+    out += [{"name": "gemini", "url": GEMINI_URL, "key": config.GEMINI_API_KEY, "model": m} for m in config.GEMINI_MODELS]
+    return out
 
 # Andaazan qeemat (USD per 1M tokens, paid tier). Free tier par asal kharcha 0 hai.
 PRICE_PER_M = {"groq": (0.59, 0.79), "gemini": (0.30, 2.50)}
 
 
-# Agar Groq busy (429) ho to agle 60 second tak seedha Gemini (har baar wait na karna pare)
+# Agar koi model busy (429) ho to agle 60 second tak use chhor kar agla (har baar wait na karna pare)
 COOLDOWN_SECONDS = 60
 _cooldown_until: dict = {}
 
@@ -38,17 +41,16 @@ def chat(messages: list, tools: list | None = None, tracer=None, agent: str = ""
          temperature: float = 0.2, tool_choice: str = "auto") -> dict:
     """LLM ko messages bhejo. Jawab: {content, tool_calls, model, provider, tokens, cost_usd}"""
     errors = []
-    for prov in PROVIDERS:
-        key = prov["key"]()
+    for prov in candidates():
+        key = prov["key"]
         if not key:
             errors.append(f"{prov['name']}: key nahi")
             continue
-        if _cooldown_until.get(prov["name"], 0) > time.time():
-            errors.append(f"{prov['name']}: cooling down")
-            if tracer:
-                tracer.add(agent, "llm", f"skip {prov['name']}", "Recently busy (rate limit) -> using next model")
+        cool_id = f"{prov['name']}:{prov['model']}"
+        if _cooldown_until.get(cool_id, 0) > time.time():
+            errors.append(f"{cool_id}: cooling down")
             continue
-        body = {"model": prov["model"](), "messages": messages, "temperature": temperature}
+        body = {"model": prov["model"], "messages": messages, "temperature": temperature}
         if tools:
             body["tools"] = tools
             body["tool_choice"] = tool_choice
@@ -63,10 +65,12 @@ def chat(messages: list, tools: list | None = None, tracer=None, agent: str = ""
                 # 429 = busy/rate limit, 5xx = server masla, 400 = tool format masla -> agla model
                 reason = f"HTTP {r.status_code}"
                 if r.status_code in (429, 503):
-                    _cooldown_until[prov["name"]] = time.time() + COOLDOWN_SECONDS
+                    _cooldown_until[cool_id] = time.time() + COOLDOWN_SECONDS
+                elif r.status_code == 404:   # model hi mojood nahi -> lambi chutti
+                    _cooldown_until[cool_id] = time.time() + 3600
                 if tracer:
                     tracer.add(agent, "error", f"{prov['name']} failed",
-                               f"{reason} -> switching to next model", ms)
+                               f"{prov['model']}: {reason} -> switching to next model", ms)
                 errors.append(f"{prov['name']}: {reason} {r.text[:200]}")
                 continue
             data = r.json()
@@ -90,7 +94,7 @@ def chat(messages: list, tools: list | None = None, tracer=None, agent: str = ""
         except (httpx.HTTPError, KeyError, ValueError) as e:
             ms = (time.perf_counter() - t0) * 1000
             if isinstance(e, httpx.TimeoutException):   # bahut der lagi -> thori der ke liye agla model
-                _cooldown_until[prov["name"]] = time.time() + COOLDOWN_SECONDS
+                _cooldown_until[cool_id] = time.time() + COOLDOWN_SECONDS
             if tracer:
                 tracer.add(agent, "error", f"{prov['name']} failed",
                            f"{type(e).__name__} -> switching to next model", ms)

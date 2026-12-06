@@ -34,7 +34,7 @@ Families in Karachi use separate apps, calls and WhatsApp messages for everyday 
 | Login | Signup and login use a PBKDF2 password hash and a signed token. Every user sees **only their own** chats, bookings and wallet |
 | Tracing | Every agent step, LLM call and tool call is recorded with its input/output (masked), time in ms, tokens and model. It appears live in the UI and is saved to `logs/app.log` and the `traces` table |
 | Hybrid AI | The LLM routes requests and talks to the user. Rules handle safety, money and data. If both LLMs are down, rule-based fallbacks still answer straight from the data |
-| Model fallback | **Groq** (llama-3.3-70b) runs first. If it returns 429, an error or a timeout, Servio switches to **Gemini 2.5 Flash** automatically, with a 60-second cooldown so users don't wait |
+| Model fallback | **Groq** (llama-3.3-70b, then gpt-oss-120b) runs first. If it returns 429, an error or a timeout, Servio switches to **Gemini Flash-Lite** automatically, with a 60-second cooldown so users don't wait |
 | Location | Pick the area from a list, or press **📍 Auto**: the browser location maps to the nearest of 12 Karachi areas. Only the area name is kept |
 | Language | Replies come back in the user's language (Roman Urdu or English) |
 | Human handoff | A complaint creates a support ticket, and human support (9am–9pm) follows up |
@@ -118,7 +118,7 @@ Phone numbers show as `03XX-XXXXXXX`, emails as `***@***`, CNIC as `*****-******
 
 ## AI tools used (declaration)
 
-Built during the event with help from **Claude (Anthropic) as an AI coding assistant**. Runtime LLMs: **Groq** (llama-3.3-70b-versatile) and **Google Gemini** (gemini-2.5-flash). I reviewed and can explain every file (see `docs/viva_guide.md`).
+Built during the event with help from **Claude (Anthropic) as an AI coding assistant**. Runtime LLMs: **Groq** (llama-3.3-70b-versatile) and **Google Gemini** (gemini-3.5-flash-lite, with other Gemini models as backup). I reviewed and can explain every file (see `docs/viva_guide.md`).
 
 ## Tech stack
 
