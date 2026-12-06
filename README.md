@@ -10,6 +10,8 @@ Servio is the AI concierge piece of **Sahulat**, the proposed Pakistani super ap
 
 No booking happens and no money is charged until the user presses **"Haan, confirm"**.
 
+**Live demo:** https://servio-haniya3.vercel.app
+
 ![Servio app](docs/hero.png)
 
 ## Problem
