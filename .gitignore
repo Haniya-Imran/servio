@@ -1,0 +1,8 @@
+.env
+__pycache__/
+*.pyc
+*.db
+logs/*.log
+.vercel
+.venv/
+venv/

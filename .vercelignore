@@ -1,0 +1,5 @@
+eval/
+docs/
+logs/
+*.db
+.env

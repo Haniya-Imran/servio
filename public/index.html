@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Servio - Your Sahulat Concierge</title>
+  <meta name="description" content="Servio: multi-agent AI concierge for Karachi households. Book home services and doctor visits in Roman Urdu or English." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas id="bg3d" aria-hidden="true"></canvas>
+
+  <!-- ================= LOGIN / SIGNUP ================= -->
+  <section id="authView" class="view auth-view">
+    <div class="auth-hero">
+      <div class="brand big"><span class="logo-cube" aria-hidden="true"></span>Servio</div>
+      <h1>Ek chat. Har ghar ka kaam.</h1>
+      <p class="lead">AC repair se doctor appointment tak: Servio ke AI agents aap ki zubaan mein booking karte hain,
+        policy ka sach batate hain aur aap ki ijazat ke baghair kabhi paisa nahi kaat'te.</p>
+      <ul class="hero-points">
+        <li><b>5 AI agents</b> jo aapas mein kaam baant'te hain</li>
+        <li><b>Roman Urdu + English</b></li>
+        <li><b>Har booking se pehle confirmation</b></li>
+      </ul>
+    </div>
+
+    <div class="card3d auth-card">
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-auth="login" role="tab">Login</button>
+        <button class="tab" data-auth="signup" role="tab">Sign up</button>
+      </div>
+      <form id="authForm" autocomplete="on">
+        <label class="field signup-only hidden">Naam
+          <input id="authName" type="text" maxlength="60" placeholder="Haniya" autocomplete="name" />
+        </label>
+        <label class="field">Email
+          <input id="authEmail" type="email" maxlength="120" required placeholder="you@example.com" autocomplete="email" />
+        </label>
+        <label class="field">Password
+          <input id="authPassword" type="password" maxlength="100" required minlength="6" placeholder="Kam az kam 6 characters" autocomplete="current-password" />
+        </label>
+        <p id="authError" class="error" role="alert"></p>
+        <button id="authSubmit" class="btn primary wide" type="submit">Login</button>
+      </form>
+      <p class="muted small center">Demo wallet: har naye account ko PKR 20,000 (nakli) milte hain.</p>
+    </div>
+  </section>
+
+  <!-- ================= MAIN APP ================= -->
+  <section id="appView" class="view app-view hidden">
+    <header class="topbar glass">
+      <div class="brand"><span class="logo-cube" aria-hidden="true"></span>Servio</div>
+      <nav class="tabs main-tabs" role="tablist">
+        <button class="tab active" data-tab="chat" role="tab">Chat</button>
+        <button class="tab" data-tab="history" role="tab">Booking history</button>
+      </nav>
+      <div class="top-right">
+        <div class="area-box" title="Aap ka area">
+          <select id="areaSelect" aria-label="Area chunein"><option value="">Area chunein</option></select>
+          <button id="locateBtn" class="btn ghost small" type="button" title="Meri location se area">📍 Auto</button>
+        </div>
+        <span id="walletChip" class="chip">Wallet: -</span>
+        <span id="userName" class="chip user"></span>
+        <button id="logoutBtn" class="btn ghost small" type="button">Logout</button>
+      </div>
+    </header>
+    <p id="areaNote" class="area-note hidden"></p>
+
+    <!-- ---- Chat tab ---- -->
+    <main id="chatTab" class="chat-layout">
+      <aside class="sessions glass">
+        <button id="newChatBtn" class="btn primary wide" type="button">+ Nayi chat</button>
+        <h3>Pichli chats</h3>
+        <ul id="sessionList" class="session-list"></ul>
+      </aside>
+
+      <section class="chat card3d">
+        <div id="messages" class="messages" aria-live="polite"></div>
+        <div id="suggestions" class="suggestions">
+          <button class="sugg">DHA mein kal AC repair chahiye</button>
+          <button class="sugg">Clifton mein GP consultation, 9 Dec 1 baje</button>
+          <button class="sugg">Agar plumber na aaye to refund milega?</button>
+          <button class="sugg">Meri wallet balance kya hai?</button>
+        </div>
+        <form id="chatForm" class="composer">
+          <input id="chatInput" type="text" maxlength="2000" placeholder="Roman Urdu ya English mein likhein..." autocomplete="off" />
+          <button id="sendBtn" class="btn primary" type="submit">Bhejein</button>
+        </form>
+      </section>
+
+      <aside class="trace glass">
+        <div class="trace-head">
+          <h3>Live trace</h3>
+          <span id="traceMeta" class="muted small"></span>
+        </div>
+        <p class="muted small">Har agent step aur tool call (PII masked)</p>
+        <ol id="traceList" class="trace-list"></ol>
+      </aside>
+    </main>
+
+    <!-- ---- History tab ---- -->
+    <main id="historyTab" class="history hidden">
+      <div class="stats">
+        <div class="stat card3d"><span>Wallet balance</span><b id="statWallet">-</b></div>
+        <div class="stat card3d"><span>Total bookings</span><b id="statBookings">-</b></div>
+        <div class="stat card3d"><span>Session limit</span><b id="statLimit">-</b></div>
+        <div class="stat card3d"><span>Support tickets</span><b id="statTickets">-</b></div>
+      </div>
+      <div class="card3d table-card">
+        <h3>Meri bookings</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Booking ID</th><th>Service</th><th>Provider</th><th>Area</th><th>Date</th><th>Slot</th><th>PKR</th><th>Status</th></tr></thead>
+            <tbody id="bookingRows"></tbody>
+          </table>
+        </div>
+        <p id="noBookings" class="muted hidden">Abhi koi booking nahi. Chat mein service book karein.</p>
+      </div>
+      <div class="card3d table-card">
+        <h3>Support tickets</h3>
+        <ul id="ticketList" class="plain-list"></ul>
+      </div>
+    </main>
+  </section>
+
+  <footer class="footer">Servio · Sahulat AI concierge · Built by Haniya Imran</footer>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

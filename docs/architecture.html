@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Servio architecture</title>
+<style>
+body{margin:0;background:#0b1020;font-family:Arial,Helvetica,sans-serif;color:#eef2ff}
+svg text{font-family:Arial,Helvetica,sans-serif}
+</style></head>
+<body>
+<svg width="1400" height="860" viewBox="0 0 1400 860" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#9aa4c7"/></marker>
+  </defs>
+  <rect width="1400" height="860" fill="#0b1020"/>
+  <text x="40" y="50" font-size="30" font-weight="700" fill="#eef2ff">Servio - architecture (data flow)</text>
+  <text x="40" y="78" font-size="15" fill="#9aa4c7">Frontend + FastAPI backend on one Vercel project · LangGraph multi-agent · Groq → Gemini fallback · SQLite (laptop) / Neon Postgres (Vercel)</text>
+
+  <!-- UI -->
+  <rect x="40" y="110" width="1320" height="80" rx="14" fill="#13213a" stroke="#2dd4bf"/>
+  <text x="60" y="142" font-size="18" font-weight="700" fill="#2dd4bf">1. Frontend (HTML/CSS/JS + Three.js 3D)</text>
+  <text x="60" y="170" font-size="14" fill="#cbd5ff">Login / Sign up · Chat · Confirmation card (Haan / Nahi) · Live trace panel · Booking history · Area: dropdown or 📍 auto location</text>
+
+  <!-- API -->
+  <rect x="40" y="220" width="1320" height="70" rx="14" fill="#1b1d3d" stroke="#6366f1"/>
+  <text x="60" y="250" font-size="18" font-weight="700" fill="#a5b4fc">2. FastAPI (api/index.py)</text>
+  <text x="60" y="275" font-size="14" fill="#cbd5ff">/api/auth/* (PBKDF2 password hash + HMAC token) · /api/chat · /api/confirm · /api/sessions · /api/dashboard · /api/locate</text>
+
+  <!-- Guard + orchestrator -->
+  <rect x="40" y="320" width="300" height="90" rx="14" fill="#3a2a10" stroke="#f59e0b"/>
+  <text x="60" y="352" font-size="17" font-weight="700" fill="#fbbf24">3. Input guardrail</text>
+  <text x="60" y="377" font-size="13" fill="#fde68a">prompt injection · other people's data</text>
+  <text x="60" y="397" font-size="13" fill="#fde68a">blocked before the LLM</text>
+
+  <rect x="400" y="320" width="420" height="90" rx="14" fill="#13213a" stroke="#2dd4bf"/>
+  <text x="420" y="352" font-size="17" font-weight="700" fill="#2dd4bf">4. Orchestrator (LangGraph router)</text>
+  <text x="420" y="377" font-size="13" fill="#cbd5ff">LLM intent: home / health / policy / payment / info / out-of-scope</text>
+  <text x="420" y="397" font-size="13" fill="#cbd5ff">fallback: keyword rules · saves area to memory</text>
+
+  <rect x="880" y="320" width="480" height="90" rx="14" fill="#1a1a1a" stroke="#9aa4c7"/>
+  <text x="900" y="352" font-size="17" font-weight="700" fill="#eef2ff">LLM layer (backend/core/llm.py)</text>
+  <text x="900" y="377" font-size="13" fill="#cbd5ff">Groq llama-3.3-70b first → if busy/429/timeout → Gemini 2.5 Flash</text>
+  <text x="900" y="397" font-size="13" fill="#cbd5ff">60s cooldown for a busy model · tokens + cost tracked</text>
+
+  <!-- Agents -->
+  <g font-size="13">
+    <rect x="40" y="450" width="310" height="120" rx="14" fill="#102a2a" stroke="#2dd4bf"/>
+    <text x="58" y="480" font-size="16" font-weight="700" fill="#5eead4">Home Services Agent</text>
+    <text x="58" y="505" fill="#cbd5ff">search_providers</text><text x="58" y="525" fill="#cbd5ff">check_availability</text><text x="58" y="545" fill="#cbd5ff">propose_booking (card only)</text>
+
+    <rect x="370" y="450" width="310" height="120" rx="14" fill="#102a2a" stroke="#2dd4bf"/>
+    <text x="388" y="480" font-size="16" font-weight="700" fill="#5eead4">Health Appointments Agent</text>
+    <text x="388" y="505" fill="#cbd5ff">search_providers</text><text x="388" y="525" fill="#cbd5ff">check_availability</text><text x="388" y="545" fill="#cbd5ff">propose_booking (card only)</text>
+
+    <rect x="700" y="450" width="320" height="120" rx="14" fill="#1b1d3d" stroke="#6366f1"/>
+    <text x="718" y="480" font-size="16" font-weight="700" fill="#a5b4fc">Policy &amp; Support Agent</text>
+    <text x="718" y="505" fill="#cbd5ff">retrieve_policy (BM25 RAG on FAQ)</text><text x="718" y="525" fill="#cbd5ff">lookup_booking · propose_cancel</text><text x="718" y="545" fill="#cbd5ff">create_ticket (human handoff)</text>
+
+    <rect x="1040" y="450" width="320" height="120" rx="14" fill="#3a2a10" stroke="#f59e0b"/>
+    <text x="1058" y="480" font-size="16" font-weight="700" fill="#fbbf24">Payment Agent</text>
+    <text x="1058" y="505" fill="#fde68a">get_wallet_info · list_my_bookings</text><text x="1058" y="525" fill="#fde68a">cannot charge from chat</text><text x="1058" y="545" fill="#fde68a">runs the confirm executor</text>
+  </g>
+
+  <!-- Confirm -->
+  <rect x="40" y="610" width="660" height="90" rx="14" fill="#3a2a10" stroke="#f59e0b"/>
+  <text x="60" y="642" font-size="17" font-weight="700" fill="#fbbf24">5. Confirm executor (/api/confirm) - code-level guardrails</text>
+  <text x="60" y="667" font-size="13" fill="#fde68a">matching action_id · user pressed Haan · spend limit PKR 15,000/session · balance</text>
+  <text x="60" y="687" font-size="13" fill="#fde68a">→ create_booking (unique slot index) → wallet_charge (rollback if it fails)</text>
+
+  <rect x="740" y="610" width="620" height="90" rx="14" fill="#13213a" stroke="#2dd4bf"/>
+  <text x="760" y="642" font-size="17" font-weight="700" fill="#2dd4bf">6. Tracing + logging (backend/core/tracing.py)</text>
+  <text x="760" y="667" font-size="13" fill="#cbd5ff">every agent step, LLM call, tool call: name, input/output, ms, tokens, model</text>
+  <text x="760" y="687" font-size="13" fill="#cbd5ff">PII masked → trace panel · logs/app.log · traces table</text>
+
+  <!-- Storage -->
+  <rect x="40" y="740" width="660" height="90" rx="14" fill="#1a1a1a" stroke="#9aa4c7"/>
+  <text x="60" y="772" font-size="17" font-weight="700" fill="#eef2ff">7. Storage: SQLite (laptop) / Neon Postgres (Vercel)</text>
+  <text x="60" y="797" font-size="13" fill="#cbd5ff">users · wallets · sessions (memory: area, language, last service, spent, pending card)</text>
+  <text x="60" y="817" font-size="13" fill="#cbd5ff">messages · bookings · wallet_tx · traces · tickets (all rows tied to user_id)</text>
+
+  <rect x="740" y="740" width="620" height="90" rx="14" fill="#1a1a1a" stroke="#9aa4c7"/>
+  <text x="760" y="772" font-size="17" font-weight="700" fill="#eef2ff">8. Sahulat Data Pack (read-only)</text>
+  <text x="760" y="797" font-size="13" fill="#cbd5ff">providers.json · provider_availability.csv · services.csv</text>
+  <text x="760" y="817" font-size="13" fill="#cbd5ff">sahulat_policies_faq.md · bookings_lookup (xlsx → json)</text>
+
+  <!-- arrows -->
+  <g stroke="#9aa4c7" stroke-width="2" fill="none" marker-end="url(#a)">
+    <line x1="700" y1="190" x2="700" y2="218"/>
+    <line x1="190" y1="290" x2="190" y2="318"/>
+    <line x1="340" y1="365" x2="398" y2="365"/>
+    <line x1="820" y1="365" x2="878" y2="365"/>
+    <line x1="500" y1="410" x2="195" y2="448"/>
+    <line x1="560" y1="410" x2="525" y2="448"/>
+    <line x1="660" y1="410" x2="860" y2="448"/>
+    <line x1="740" y1="410" x2="1200" y2="448"/>
+    <line x1="370" y1="570" x2="370" y2="608"/>
+    <line x1="1050" y1="570" x2="1050" y2="608"/>
+    <line x1="370" y1="700" x2="370" y2="738"/>
+    <line x1="1050" y1="700" x2="1050" y2="738"/>
+  </g>
+</svg>
+</body></html>
