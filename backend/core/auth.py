@@ -51,7 +51,7 @@ def signup(name: str, email: str, password: str) -> dict:
     # Naye user ko nakli wallet milta hai
     db.execute("INSERT INTO wallets (user_id, balance) VALUES (?, ?)",
                (user_id, config.STARTING_WALLET_PKR))
-    return {"user_id": user_id, "name": name, "token": make_token(user_id)}
+    return {"user_id": user_id, "name": name, "role": "user", "token": make_token(user_id)}
 
 
 def login(email: str, password: str) -> dict:
@@ -59,7 +59,7 @@ def login(email: str, password: str) -> dict:
     user = db.query_one("SELECT * FROM users WHERE email = ?", (email,))
     if not user or not hmac.compare_digest(user["password_hash"], _hash_password(password or "", user["salt"])):
         raise AuthError("Incorrect email or password.")
-    return {"user_id": user["id"], "name": user["name"], "token": make_token(user["id"])}
+    return {"user_id": user["id"], "name": user["name"], "role": user.get("role") or "user", "token": make_token(user["id"])}
 
 
 def _sign(payload: str) -> str:
@@ -83,7 +83,18 @@ def verify_token(token: str) -> dict:
         raise AuthError("Please sign in again.")
     if int(expires) < time.time():
         raise AuthError("Your session has expired. Please sign in again.")
-    user = db.query_one("SELECT id, name, email FROM users WHERE id = ?", (user_id,))
+    user = db.query_one("SELECT id, name, email, role FROM users WHERE id = ?", (user_id,))
     if not user:
         raise AuthError("Account not found. Please sign in again.")
     return user
+
+
+def set_developer(user_id: str, code: str, enable: bool = True) -> str:
+    """Developer view on/off. On karne ke liye sahi access code chahiye."""
+    if enable:
+        if not config.DEV_ACCESS_CODE or not hmac.compare_digest((code or "").strip(), config.DEV_ACCESS_CODE):
+            raise AuthError("Invalid access code.")
+        db.execute("UPDATE users SET role = 'developer' WHERE id = ?", (user_id,))
+        return "developer"
+    db.execute("UPDATE users SET role = 'user' WHERE id = ?", (user_id,))
+    return "user"

@@ -12,7 +12,7 @@ const store = {
 };
 
 const state = {
-  token: store.get("servio_token"), name: store.get("servio_name"),
+  token: null, name: null, role: "user",   // token sirf memory mein: refresh par dobara Sign in zaroori
   sessionId: null, mode: "signin", busy: false, sessions: [], localities: [],
   location: JSON.parse(store.get("servio_location") || "null"),   // {label, area}
 };
@@ -99,8 +99,7 @@ $("authForm").addEventListener("submit", async (e) => {
     const data = await api("/api/auth/" + (up ? "signup" : "login"), {
       method: "POST", body: JSON.stringify(up ? { name, email, password } : { email, password }),
     });
-    state.token = data.token; state.name = data.name;
-    store.set("servio_token", data.token); store.set("servio_name", data.name);
+    state.token = data.token; state.name = data.name; state.role = data.role || "user";
     $("authPassword").value = "";
     showApp();
   } catch (err) { $("authError").textContent = err.message; }
@@ -108,8 +107,7 @@ $("authForm").addEventListener("submit", async (e) => {
 });
 
 function signOut() {
-  state.token = null; state.sessionId = null;
-  store.del("servio_token"); store.del("servio_name");
+  state.token = null; state.sessionId = null; state.role = "user";
   $("logoutModal").classList.add("hidden");
   $("appView").classList.add("hidden");
   $("authView").classList.remove("hidden");
@@ -127,6 +125,7 @@ async function showApp() {
   const name = state.name || "User";
   $("userName").textContent = name;
   $("avatar").textContent = name.trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+  applyRole();
   renderLocation();
   loadLocalities();
   await refreshSessions();
@@ -237,14 +236,21 @@ function setLocation(label, area) {
   toast(`Location set: ${label}`);
 }
 function renderLocList(q) {
+  // Saari jagahein A se Z tak, har harf ka heading; search likhne par filter
   const list = $("locList"); list.replaceChildren();
   const query = q.trim().toLowerCase();
-  const hits = state.localities.filter((l) => !query || l.name.toLowerCase().includes(query) || l.area.toLowerCase().includes(query)).slice(0, 80);
+  const hits = state.localities
+    .filter((l) => !query || l.name.toLowerCase().includes(query) || l.area.toLowerCase().includes(query))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  $("locCount").textContent = query ? `${hits.length} matching places` : `${hits.length} places in Karachi, A to Z`;
   if (!hits.length) { list.appendChild(el("li", "none", "No match. Try another spelling, or use your current location.")); return; }
+  let letter = "";
   hits.forEach((l) => {
-    const li = el("li");
+    const first = l.name[0].toUpperCase();
+    if (first !== letter) { letter = first; list.appendChild(el("li", "letter", letter)); }
+    const li = el("li", "item");
     li.append(el("span", "", l.name), el("small", "", l.name === l.area ? "Service area" : l.area));
-    li.addEventListener("click", () => setLocation(l.name === l.area ? `${l.name}, Karachi` : `${l.name}, Karachi`, l.area));
+    li.addEventListener("click", () => setLocation(`${l.name}, Karachi`, l.area));
     list.appendChild(li);
   });
 }
@@ -259,27 +265,40 @@ $("locSearch").addEventListener("input", (e) => renderLocList(e.target.value));
 
 $("useGps").addEventListener("click", () => {
   if (!navigator.geolocation) { $("gpsHint").textContent = "Location isn't supported in this browser."; return; }
-  $("gpsHint").textContent = "Detecting your location...";
-  navigator.geolocation.getCurrentPosition(async (pos) => {
-    const { latitude: lat, longitude: lng } = pos.coords;
-    let label = "";
-    try {
-      // Coordinates -> asli jagah ka naam (OpenStreetMap reverse geocoding, free)
-      const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=17&addressdetails=1&accept-language=en`);
-      const g = await r.json();
-      const a = g.address || {};
-      const parts = [a.neighbourhood || a.quarter || a.residential || a.road, a.suburb || a.city_district || a.town, a.city || "Karachi"];
-      label = [...new Set(parts.filter(Boolean))].join(", ");
-    } catch {}
-    try {
-      const res = await api("/api/locate", { method: "POST", body: JSON.stringify({ lat, lng, label }) });
-      if (!res.area) { $("gpsHint").textContent = res.message; return; }
-      setLocation(label || `Near ${res.area}, Karachi`, res.area);
-      $("gpsHint").textContent = "Detect your exact area automatically";
-    } catch (err) { $("gpsHint").textContent = err.message; }
-  }, () => { $("gpsHint").textContent = "Location permission was denied. Search your area below."; },
-  { enableHighAccuracy: true, timeout: 12000 });
+  $("gpsHint").textContent = "Finding your exact location...";
+  // Kuch seconds tak sab se accurate reading lo (laptop par pehli reading aksar kai km door hoti hai)
+  let best = null, done = false;
+  const finish = () => { if (done) return; done = true; navigator.geolocation.clearWatch(watch); if (best) useFix(best); };
+  const watch = navigator.geolocation.watchPosition((pos) => {
+    if (!best || pos.coords.accuracy < best.coords.accuracy) best = pos;
+    $("gpsHint").textContent = `Improving accuracy... (±${Math.round(best.coords.accuracy)} m)`;
+    if (best.coords.accuracy <= 60) finish();
+  }, () => { done = true; navigator.geolocation.clearWatch(watch); $("gpsHint").textContent = "Location permission was denied. Search your area below."; },
+  { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  setTimeout(finish, 9000);
 });
+
+async function useFix(pos) {
+  const { latitude: lat, longitude: lng, accuracy } = pos.coords;
+  let label = "";
+  try {
+    // Coordinates -> sab se qareeb sadak/mohalla (OpenStreetMap reverse geocoding)
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1&accept-language=en`);
+    const a = (await r.json()).address || {};
+    const place = a.road || a.neighbourhood || a.quarter || a.residential || a.amenity;
+    const area = a.suburb || a.neighbourhood || a.quarter || a.city_district || a.town;
+    label = [...new Set([place, area, "Karachi"].filter(Boolean))].join(", ");
+  } catch {}
+  try {
+    const res = await api("/api/locate", { method: "POST", body: JSON.stringify({ lat, lng, label }) });
+    if (!res.area) { $("gpsHint").textContent = res.message; return; }
+    setLocation(label || `Near ${res.area}, Karachi`, res.area);
+    $("gpsHint").textContent = accuracy > 1000
+      ? `Your device only gave an approximate location (±${(accuracy / 1000).toFixed(1)} km). If it's wrong, search your area below.`
+      : `Located within ±${Math.round(accuracy)} m`;
+    if (accuracy > 1000) { $("locPop").classList.remove("hidden"); }
+  } catch (err) { $("gpsHint").textContent = err.message; }
+}
 
 // ---------------- Chat ----------------
 function renderWelcome() {
@@ -345,7 +364,7 @@ function addConfirmCard(p) {
       const r = await api("/api/confirm", { method: "POST", body: JSON.stringify({ session_id: state.sessionId, action_id: p.action_id, decision }) });
       card.classList.add("done");
       addMessage("assistant", r.reply);
-      renderTrace(r.trace);
+      if (r.trace) renderTrace(r.trace);
       refreshWallet();
     } catch (err) { addMessage("assistant", err.message); yes.disabled = no.disabled = false; }
   };
@@ -376,7 +395,7 @@ async function sendMessage(text) {
     typing.remove();
     addMessage("assistant", r.reply, { sources: r.sources, meta: `${(r.latency_ms / 1000).toFixed(1)}s · ${r.tokens} tokens` });
     if (r.pending) addConfirmCard(r.pending);
-    renderTrace(r.trace, r);
+    if (r.trace) renderTrace(r.trace, r);
     if (isNew) refreshSessions();
     refreshWallet();
   } catch (err) {
@@ -421,7 +440,37 @@ function toggleTrace(force) {
 }
 $("traceToggle").addEventListener("click", () => toggleTrace());
 $("traceClose").addEventListener("click", () => toggleTrace(false));
-if (window.innerWidth > 1180) $("traceToggle").classList.add("on");
+
+// Agent activity sirf "developer view" walon ko (judges/developers); aam users ko nahi
+function applyRole() {
+  const dev = state.role === "developer";
+  $("traceToggle").classList.toggle("hidden", !dev);
+  $("devBtn").classList.toggle("on", dev);
+  $("devBtn").title = dev ? "Developer view is on" : "Developer view";
+  if (!dev) { $("chatView").classList.add("no-trace"); $("chatView").classList.remove("trace-open"); }
+  else if (window.innerWidth > 1180) toggleTrace(true);
+}
+$("devBtn").addEventListener("click", () => {
+  const dev = state.role === "developer";
+  $("devTitle").textContent = dev ? "Turn off developer view?" : "Developer view";
+  $("devText").textContent = dev ? "Agent activity will be hidden again." :
+    "For developers and judges. Shows live agent activity: handoffs, tool calls, timings and tokens. Enter your access code.";
+  $("devCodeWrap").classList.toggle("hidden", dev);
+  $("devConfirm").textContent = dev ? "Turn off" : "Turn on";
+  $("devError").textContent = ""; $("devCode").value = "";
+  $("devModal").classList.remove("hidden");
+  if (!dev) $("devCode").focus();
+});
+$("devCancel").addEventListener("click", () => $("devModal").classList.add("hidden"));
+$("devModal").addEventListener("click", (e) => { if (e.target.id === "devModal") $("devModal").classList.add("hidden"); });
+$("devConfirm").addEventListener("click", async () => {
+  const enable = state.role !== "developer";
+  try {
+    const r = await api("/api/dev", { method: "POST", body: JSON.stringify({ code: $("devCode").value, enable }) });
+    state.role = r.role; applyRole(); $("devModal").classList.add("hidden");
+    toast(enable ? "Developer view is on." : "Developer view is off.");
+  } catch (err) { $("devError").textContent = err.message; }
+});
 
 // ---------------- 3D background (Three.js) ----------------
 function start3D() {
@@ -476,6 +525,4 @@ document.addEventListener("pointermove", (e) => {
 // ---------------- Start ----------------
 start3D();
 setMode("signin");
-if (state.token) {
-  api("/api/auth/me").then((u) => { state.name = u.name; store.set("servio_name", u.name); showApp(); }).catch(() => signOut());
-}
+store.del("servio_token"); store.del("servio_name");   // purane versions ka saved login saaf

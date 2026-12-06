@@ -78,6 +78,22 @@ class ConfirmIn(BaseModel):
     decision: str  # "yes" / "no"
 
 
+class DevIn(BaseModel):
+    code: str = Field(default="", max_length=100)
+    enable: bool = True
+
+
+def is_dev(user: dict) -> bool:
+    return (user.get("role") or "user") == "developer"
+
+
+def hide_trace(out: dict, user: dict) -> dict:
+    """Aam users ko agent activity (trace) nahi bheji jati; sirf developer view walon ko."""
+    if not is_dev(user):
+        out = {k: v for k, v in out.items() if k != "trace"}
+    return out
+
+
 class LocateIn(BaseModel):
     lat: float
     lng: float
@@ -111,20 +127,28 @@ def login(body: LoginIn):
 
 @app.get("/api/auth/me")
 def me(user=Depends(current_user)):
-    return {"user_id": user["id"], "name": user["name"]}
+    return {"user_id": user["id"], "name": user["name"], "role": user.get("role") or "user"}
+
+
+@app.post("/api/dev")
+def developer_view(body: DevIn, user=Depends(current_user)):
+    try:
+        return {"role": auth.set_developer(user["id"], body.code, body.enable)}
+    except auth.AuthError as e:
+        raise HTTPException(status_code=403, detail=str(e))
 
 
 # ---------------- Chat ----------------
 @app.post("/api/chat")
 def chat(body: ChatIn, user=Depends(current_user)):
-    return service.handle_message(user, body.session_id, body.message, body.area)
+    return hide_trace(service.handle_message(user, body.session_id, body.message, body.area), user)
 
 
 @app.post("/api/confirm")
 def confirm(body: ConfirmIn, user=Depends(current_user)):
     if body.decision not in ("yes", "no"):
         raise HTTPException(status_code=400, detail="decision must be 'yes' or 'no'")
-    return service.confirm_action(user, body.session_id, body.action_id, body.decision)
+    return hide_trace(service.confirm_action(user, body.session_id, body.action_id, body.decision), user)
 
 
 @app.get("/api/sessions")
@@ -145,7 +169,7 @@ def session_detail(session_id: str, user=Depends(current_user)):
     return {"session": {k: s[k] for k in ("id", "title", "area", "spent")},
             "pending": memory.get_pending(s),
             "messages": memory.all_messages(user["id"], session_id),
-            "traces": db.query("SELECT request_id, step, agent, kind, name, detail, ms, tokens, model FROM traces "
+            "traces": [] if not is_dev(user) else db.query("SELECT request_id, step, agent, kind, name, detail, ms, tokens, model FROM traces "
                                "WHERE session_id = ? AND user_id = ? ORDER BY created_at DESC, step LIMIT 60",
                                (session_id, user["id"]))}
 

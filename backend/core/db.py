@@ -113,6 +113,12 @@ def init_db():
     with connect() as conn:
         for stmt in SCHEMA:
             conn.execute(stmt)
+    # Purani database mein "role" column na ho to add karo (developer view ke liye)
+    try:
+        with connect() as conn:
+            conn.execute("ALTER TABLE users ADD COLUMN role TEXT DEFAULT 'user'")
+    except Exception:
+        pass  # column pehle se hai
 
 
 def is_unique_violation(err: Exception) -> bool:

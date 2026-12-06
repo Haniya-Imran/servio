@@ -39,6 +39,7 @@
       <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></symbol>
       <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
       <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+      <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></symbol>
     </defs>
   </svg>
 
@@ -130,6 +131,7 @@
       <div class="user-card">
         <div id="avatar" class="avatar">S</div>
         <div class="user-meta"><b id="userName">-</b><small class="muted">Signed in</small></div>
+        <button id="devBtn" class="icon-btn" aria-label="Developer view" title="Developer view"><svg class="ic"><use href="#i-code"/></svg></button>
         <button id="logoutBtn" class="icon-btn" aria-label="Sign out" title="Sign out"><svg class="ic"><use href="#i-logout"/></svg></button>
       </div>
     </aside>
@@ -149,22 +151,23 @@
               <button id="useGps" class="gps-btn"><svg class="ic"><use href="#i-gps"/></svg><div><b>Use my current location</b><small id="gpsHint">Detect your exact area automatically</small></div></button>
               <label class="input-wrap search">
                 <svg class="ic"><use href="#i-search"/></svg>
-                <input id="locSearch" type="text" placeholder="Search area, block or road (e.g. Tariq Road)" autocomplete="off" />
+                <input id="locSearch" type="text" placeholder="Search area, block or road" autocomplete="off" />
               </label>
+              <div id="locCount" class="loc-count"></div>
               <ul id="locList" class="loc-list"></ul>
             </div>
           </div>
-          <button id="traceToggle" class="pill-btn" title="Show agent activity"><svg class="ic"><use href="#i-activity"/></svg><span>Activity</span></button>
+          <button id="traceToggle" class="pill-btn hidden" title="Show agent activity"><svg class="ic"><use href="#i-activity"/></svg><span>Activity</span></button>
         </div>
       </header>
 
       <!-- Chat view -->
-      <section id="chatView" class="chat-view">
+      <section id="chatView" class="chat-view no-trace">
         <div class="chat-col">
           <div id="messages" class="messages" aria-live="polite"></div>
           <div class="composer-wrap">
             <form id="chatForm" class="composer glass3d">
-              <textarea id="chatInput" rows="1" maxlength="2000" placeholder="Message Servio..." autocomplete="off"></textarea>
+              <textarea id="chatInput" rows="1" maxlength="2000" placeholder="Tell Servio what you need, e.g. 'AC repair in DHA tomorrow evening'" autocomplete="off"></textarea>
               <button id="sendBtn" class="send-btn" type="submit" aria-label="Send message"><svg class="ic"><use href="#i-send"/></svg></button>
             </form>
             <p class="composer-hint">Servio replies in English or Roman Urdu · Bookings and payments always need your confirmation</p>
@@ -215,6 +218,24 @@
       <div class="modal-actions">
         <button id="logoutCancel" class="btn-ghost">Cancel</button>
         <button id="logoutConfirm" class="btn-primary">Sign out</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Developer view (sirf access code wale users) -->
+  <div id="devModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="devTitle">
+    <div class="modal-card glass3d">
+      <div class="modal-icon"><svg class="ic"><use href="#i-code"/></svg></div>
+      <h3 id="devTitle">Developer view</h3>
+      <p id="devText" class="muted">For developers and judges. Shows live agent activity: handoffs, tool calls, timings and tokens. Enter your access code.</p>
+      <label id="devCodeWrap" class="input-wrap">
+        <svg class="ic"><use href="#i-lock"/></svg>
+        <input id="devCode" type="password" maxlength="100" placeholder="Access code" autocomplete="off" />
+      </label>
+      <p id="devError" class="error"></p>
+      <div class="modal-actions">
+        <button id="devCancel" class="btn-ghost">Cancel</button>
+        <button id="devConfirm" class="btn-primary">Turn on</button>
       </div>
     </div>
   </div>

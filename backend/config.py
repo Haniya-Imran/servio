@@ -41,6 +41,9 @@ SQLITE_PATH = os.getenv("SQLITE_PATH", str(WRITE_DIR / "servio.db"))
 SECRET_KEY = os.getenv("SECRET_KEY", "dev-only-change-me")
 TOKEN_DAYS = 7
 
+# ---- Developer view: Agent Activity sirf un users ko jo yeh code daalein (judges/developers) ----
+DEV_ACCESS_CODE = os.getenv("DEV_ACCESS_CODE", "")
+
 # ---- Guardrails ----
 SPEND_LIMIT_PKR = int(os.getenv("SPEND_LIMIT_PKR", "15000"))   # ek chat session ki hadd
 STARTING_WALLET_PKR = int(os.getenv("STARTING_WALLET_PKR", "20000"))  # nakli wallet
